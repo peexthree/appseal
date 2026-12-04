@@ -1933,6 +1933,42 @@ export function ScannerPage({
             )}
           </div>
         </section>
+
+        {/* Appseal Node (MCP for AI Agents) */}
+        <section className="appseal-sect relative pb-14" aria-label="Appseal Node MCP">
+          <Reveal>
+            <div className="appseal-glass-outer rounded-2xl border border-sky-400/20 p-6 sm:p-8">
+              <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+                <div className="max-w-2xl">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/25 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-300">
+                    <Sparkles className="h-3 w-3" />
+                    {lang === "ru" ? "Для ИИ-агентов · MCP + x402" : "For AI Agents · MCP + x402"}
+                  </span>
+                  <h2 className="font-display mt-3 text-xl font-bold text-slate-50 sm:text-2xl">
+                    {lang === "ru"
+                      ? "Appseal Node — нативный Windows-узел для ИИ-агентов"
+                      : "Appseal Node — Native Windows Execution Node for AI Agents"}
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                    {lang === "ru"
+                      ? "Реальный Chrome/Edge с Direct3D WebGL, нативный Microsoft Office COM (Word/Excel/PowerPoint) и NVIDIA NVENC/Whisper по протоколу MCP с оплатой за вызов в USDC на Base."
+                      : "Real Windows Chrome/Edge with Direct3D WebGL, native Microsoft Office COM (Word/Excel/PowerPoint), and NVIDIA NVENC/Whisper over Streamable HTTP MCP with pay-per-call USDC on Base."}
+                  </p>
+                  <p className="mt-2 font-mono text-xs text-sky-400/90">
+                    https://mcp.appseal.online/mcp
+                  </p>
+                </div>
+                <a
+                  href="/node"
+                  className="btn-premium inline-flex shrink-0 items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-bold text-[#090d16]"
+                >
+                  {lang === "ru" ? "Узнать подробнее" : "Learn more"}
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+              </div>
+            </div>
+          </Reveal>
+        </section>
       </main>
 
       {/* footer */}

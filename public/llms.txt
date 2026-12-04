@@ -1,22 +1,29 @@
-# AppSeal
+# AppSeal & Appseal Node
 
-> AppSeal is an external black-box security scanner ("trust seal") for AI-built apps and vibe-coded sites. Paste a URL - the engine runs 125 automated checks (leaked secrets, open databases, exposed admin panels, security headers and TLS, liveness, AI-trust hygiene) and returns a grade from A+ to E with a ready-to-paste fix prompt. Operated by an independent self-employed developer in Russia.
+> AppSeal (https://appseal.online) provides external black-box security scanning for AI-built web apps AND operates **Appseal Node** (https://appseal.online/node), an autonomous pay-per-call Windows Model Context Protocol (MCP) server for AI agents.
 
-Site map:
-- [Home and scanner](https://appseal.online/): paste a URL to run a free scan (1 scan/day per IP, demo target exempt)
-- [Registry](https://appseal.online/registry): public registry of scanned apps with grades; links and descriptions unlock at grade A/A+
-- [Stats](https://appseal.online/stats): anonymous aggregate results from mass scans of AI-built apps
-- [Legal](https://appseal.online/legal): rules, privacy policy, data handling, opt-out contact
-- [Telegram bot](https://appseal.online/bot): buy the Launch Pass via Telegram
+## Appseal Node — Native Windows MCP Server for AI Agents
+- **Landing & Documentation**: https://appseal.online/node
+- **MCP Endpoint (Streamable HTTP)**: https://mcp.appseal.online/mcp
+- **Discovery Manifest**: https://mcp.appseal.online/.well-known/mcp.json
+- **Health Check**: https://mcp.appseal.online/health
+- **Payment Protocol**: x402 v2 (USDC on Base, `eip155:8453`)
+- **Free Protocol Methods**: `initialize`, `ping`, `tools/list`, `server/discover`
 
-## How scanning works
-- Black-box scan of a publicly reachable URL; nothing is installed and no accounts are created
-- The full report (per-check results, fix prompt, PDF) is private to the scan initiator via a secret key; the public view shows a verification card (host, grade, date)
-- Launch Pass (one-time purchase, 7 days) unlocks unlimited scans, the full PDF report and an embeddable trust badge
+### Why AI Agents Use Appseal Node
+Cloud Linux containers fail on hardware WebGL, break Microsoft Office layouts/formulas, and lack local NVIDIA GPUs. Appseal Node gives AI agents direct pay-per-call access to real Windows hardware with zero monthly subscriptions or API keys.
 
-## Contact
-- Telegram: [@peexthree](https://t.me/peexthree)
-- Email: security@appseal.online
+### Paid MCP Tools
+- `win_gpu_browser_qa` ($0.03 + $0.01/action): Real desktop Windows Chrome/Edge with Direct3D 11 WebGL, Windows fonts, rAF FPS telemetry, DOM overlap/overflow detection, and screenshots.
+- `win_office_fidelity_qa` ($0.04 + $0.005/extra page): Native Microsoft Office COM (DOCX, XLSX, PPTX) with full formula recalculation (`#REF!`, `#DIV/0!`, `#NAME?`) and pixel-accurate page renders.
+- `win_local_gpu_media` ($0.02+): NVIDIA NVENC video trimming & subtitle burning, `faster-whisper` CUDA audio transcription with word timestamps, and scanned PDF OCR.
+- `win_html_to_pdf` ($0.02+): Print-ready PDF rendering via Windows Edge/Chrome with CSS Paged Media and Windows fonts.
+- `win_website_perf_audit` ($0.035 flat): Real desktop Windows Core Web Vitals (TTFB, FCP, LCP, CLS) and SEO/Accessibility audit.
+- `win_doc_convert` ($0.03 flat): Native MS Office COM conversion (DOCX/XLSX/PPTX to PDF, HTML, TXT, CSV).
+- `win_image_pipeline` ($0.015 flat): High-speed libvips/sharp image optimization, resizing, EXIF stripping, and WebP/AVIF/PNG/JPEG conversion.
 
-## ru
-AppSeal - «техосмотр» для приложений, собранных с ИИ: чёрный ящик-скан живого сайта на утечки секретов, открытые базы, дырявые админки, заголовки безопасности и признаки заброшенности. 125 проверок, грейд A+-E, бейдж доверия, публичный реестр.
+## AppSeal Security Scanner
+- **Web Scanner**: https://appseal.online
+- **JSON API**: https://appseal.online/api
+- **CI GitHub Action**: https://appseal.online/ci
+- **Public Registry**: https://appseal.online/registry

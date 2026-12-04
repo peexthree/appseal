@@ -99,6 +99,11 @@ const nextConfig: NextConfig = {
         destination: "/report/:report",
         permanent: false,
       },
+      {
+        source: "/.well-known/mcp.json",
+        destination: "https://mcp.appseal.online/.well-known/mcp.json",
+        permanent: false,
+      },
     ];
   },
   reactStrictMode: false,

@@ -95,6 +95,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       alternates: L("/bot"),
     },
     {
+      url: `${baseUrl}/node`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.8,
+      alternates: L("/node"),
+    },
+    {
       url: `${baseUrl}/legal`,
       lastModified: now,
       changeFrequency: "monthly",
