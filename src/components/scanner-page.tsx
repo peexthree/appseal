@@ -1951,8 +1951,8 @@ export function ScannerPage({
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-slate-300">
                     {lang === "ru"
-                      ? "Реальный Chrome/Edge с Direct3D WebGL, нативный Microsoft Office COM (Word/Excel/PowerPoint) и NVIDIA NVENC/Whisper по протоколу MCP с оплатой за вызов в USDC на Base."
-                      : "Real Windows Chrome/Edge with Direct3D WebGL, native Microsoft Office COM (Word/Excel/PowerPoint), and NVIDIA NVENC/Whisper over Streamable HTTP MCP with pay-per-call USDC on Base."}
+                      ? "15 инструментов для ИИ-агентов: реальный Chrome/Edge с Direct3D WebGL, нативный Microsoft Office COM, NVIDIA NVENC/Whisper, SSL/DNS-инспектор и скрапинг таблиц — по протоколу MCP с оплатой в USDC на Base."
+                      : "15 tools for AI agents: real Windows Chrome/Edge with Direct3D WebGL, native Microsoft Office COM, NVIDIA NVENC/Whisper, SSL/DNS inspector, and DOM table scraping over Streamable HTTP MCP with USDC on Base."}
                   </p>
                   <p className="mt-2 font-mono text-xs text-sky-400/90">
                     https://mcp.appseal.online/mcp
