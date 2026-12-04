@@ -53,7 +53,11 @@ PAID_TOOLS:
   - win_js_render_markdown ($0.015): Render any SPA or bot-protected URL in Windows Chrome/Edge and return clean Markdown + links
   - win_visual_diff_qa ($0.04): Pixel-level visual diff between two URLs in desktop Chrome/Edge with highlighted WebP diff
   - win_video_storyboard ($0.02): ffprobe metadata + 2-12 keyframes composited into a single WebP storyboard grid for LLMs
-  - win_page_full_pack ($0.05): Composite Markdown + Core Web Vitals + SEO/A11y + WebP screenshot in a single call`;
+  - win_page_full_pack ($0.05): Composite Markdown + Core Web Vitals + SEO/A11y + WebP screenshot in a single call
+  - win_ssl_dns_headers_inspect ($0.01): Fast (<500ms) TLS cert, DNS records, redirect chain & security headers inspector
+  - win_dom_table_scraper ($0.02): Extract HTML <table> arrays, JSON-LD, and OpenGraph from any SPA in Windows Chrome/Edge
+  - win_image_watermark_and_collage ($0.02): Combine 2-9 images into a WebP grid collage with optional watermark
+  - win_office_template_fill ($0.035): Fill {{variable}} placeholders in DOCX/XLSX templates via MS Office COM + export PDF`;
 
 const TOOLS = [
   {
@@ -144,6 +148,38 @@ const TOOLS = [
     en: "Composite all-in-one inspection: clean Markdown + Core Web Vitals + SEO/A11y audit + WebP screenshot in a single browser call.",
     args: "url, viewport, wait_ms, max_chars",
   },
+  {
+    name: "win_ssl_dns_headers_inspect",
+    price: "$0.01 flat",
+    badge: "TLS · DNS · Headers",
+    ru: "Быстрый (<500 мс) инспектор домена: TLS-сертификат и срок действия, DNS-записи (A/AAAA/MX/TXT), цепочка редиректов и security-заголовки.",
+    en: "Fast (<500ms) domain inspector: TLS cert expiry/SANs, A/AAAA/MX/TXT DNS records, HTTP redirect chain, and security headers (CSP, HSTS, CORS).",
+    args: "url",
+  },
+  {
+    name: "win_dom_table_scraper",
+    price: "$0.02 flat",
+    badge: "Tables · JSON-LD",
+    ru: "Открывает SPA/сайт в реальном Windows Chrome/Edge и извлекает все HTML-таблицы в структурированный JSON вместе с JSON-LD и OpenGraph.",
+    en: "Renders any SPA in Windows Chrome/Edge and extracts all HTML <table> elements as structured JSON alongside JSON-LD and OpenGraph.",
+    args: "url, wait_ms, max_tables, max_rows_per_table",
+  },
+  {
+    name: "win_image_watermark_and_collage",
+    price: "$0.02 flat",
+    badge: "Collage · Watermark",
+    ru: "Скачивает 2–9 изображений, выравнивает по сетке, добавляет опциональный водяной знак и склеивает в единый WebP-коллаж.",
+    en: "Downloads 2-9 image URLs, resizes uniformly, optionally stamps a watermark, and composites them into a single WebP grid collage.",
+    args: "image_urls[], columns, cell_width, cell_height, watermark_text",
+  },
+  {
+    name: "win_office_template_fill",
+    price: "$0.035 flat",
+    badge: "DOCX/XLSX Template",
+    ru: "Заполняет {{переменные}} в шаблонах Word и Excel через нативный MS Office COM, пересчитывает формулы и отдаёт готовый документ + PDF.",
+    en: "Fills {{variable}} placeholders in DOCX/XLSX templates via native MS Office COM, recalculates formulas, and returns doc + PDF URLs.",
+    args: "template_url, file_type (docx|xlsx), variables{}",
+  },
 ] as const;
 
 const D = {
@@ -211,8 +247,8 @@ const D = {
     },
   ],
   toolsTitle: {
-    ru: "11 инструментов и прозрачный прайс (x402 USDC)",
-    en: "11 Tools & Transparent Pricing (x402 USDC)",
+    ru: "15 инструментов и прозрачный прайс (x402 USDC)",
+    en: "15 Tools & Transparent Pricing (x402 USDC)",
   },
   toolsSub: {
     ru: "Discovery-методы (initialize, ping, tools/list, server/discover) работают бесплатно (< 50 мс). Оплата списывается только при вызове tools/call.",

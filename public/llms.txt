@@ -25,6 +25,10 @@ Cloud Linux containers fail on hardware WebGL, break Microsoft Office layouts/fo
 - `win_visual_diff_qa` ($0.04 flat): Pixel-level visual diff between two URLs in real Windows Chrome/Edge with highlighted WebP diff image.
 - `win_video_storyboard` ($0.02 flat): Probe video via ffprobe and composite 2-12 keyframes into a single WebP storyboard grid for LLMs.
 - `win_page_full_pack` ($0.05 flat): Composite Markdown + Core Web Vitals + SEO/A11y audit + WebP screenshot in one call.
+- `win_ssl_dns_headers_inspect` ($0.01 flat): Fast (<500ms) TLS cert, DNS records, redirect chain, and security headers inspector.
+- `win_dom_table_scraper` ($0.02 flat): Extract all HTML <table> elements as structured JSON alongside JSON-LD and OpenGraph.
+- `win_image_watermark_and_collage` ($0.02 flat): Combine 2-9 images into a WebP grid collage with optional watermark.
+- `win_office_template_fill` ($0.035 flat): Fill {{variable}} placeholders in DOCX/XLSX templates via native MS Office COM and export PDF.
 
 ## AppSeal Security Scanner
 - **Web Scanner**: https://appseal.online
