@@ -217,7 +217,7 @@ const D = {
 } as const;
 
 export function NodeView() {
-  const [lang] = useLang();
+  const lang = useLang();
   const [health, setHealth] = useState<NodeHealth | null>(null);
 
   useEffect(() => {
@@ -236,6 +236,12 @@ export function NodeView() {
   }, []);
 
   const isOnline = health?.online && health?.available;
+  const networkLabel =
+    health?.network === "eip155:8453"
+      ? "Base Mainnet"
+      : health?.network === "eip155:84532"
+        ? "Base Sepolia"
+        : (health?.network ?? "Base");
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-24 sm:px-6 sm:pt-28">
@@ -267,7 +273,7 @@ export function NodeView() {
             {health === null
               ? D.statusChecking[lang]
               : isOnline
-                ? `${D.statusOnline[lang]} · ${health.network ?? "Base"}`
+                ? `${D.statusOnline[lang]} · ${networkLabel}`
                 : D.statusOffline[lang]}
           </span>
         </div>
