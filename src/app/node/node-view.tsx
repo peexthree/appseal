@@ -49,7 +49,11 @@ PAID_TOOLS:
   - win_html_to_pdf ($0.02+): Print-ready PDF via Windows Edge/Chrome with CSS Paged Media & Windows fonts
   - win_website_perf_audit ($0.035): Real desktop Windows Core Web Vitals (TTFB/FCP/LCP/CLS) + SEO/a11y audit
   - win_doc_convert ($0.03): Native MS Office COM conversion (DOCX/XLSX/PPTX -> PDF/HTML/TXT/CSV)
-  - win_image_pipeline ($0.015): libvips/sharp resize, sharpen, strip EXIF, WebP/AVIF/PNG/JPEG conversion`;
+  - win_image_pipeline ($0.015): libvips/sharp resize, sharpen, strip EXIF, WebP/AVIF/PNG/JPEG conversion
+  - win_js_render_markdown ($0.015): Render any SPA or bot-protected URL in Windows Chrome/Edge and return clean Markdown + links
+  - win_visual_diff_qa ($0.04): Pixel-level visual diff between two URLs in desktop Chrome/Edge with highlighted WebP diff
+  - win_video_storyboard ($0.02): ffprobe metadata + 2-12 keyframes composited into a single WebP storyboard grid for LLMs
+  - win_page_full_pack ($0.05): Composite Markdown + Core Web Vitals + SEO/A11y + WebP screenshot in a single call`;
 
 const TOOLS = [
   {
@@ -107,6 +111,38 @@ const TOOLS = [
     ru: "Быстрая оптимизация, ресайз, повышение резкости, удаление EXIF и конвертация изображений (WebP, AVIF, PNG, JPEG) с выдачей ссылки и inline-превью.",
     en: "High-speed image optimization, resizing, sharpening, metadata stripping, and format conversion (WebP, AVIF, PNG, JPEG) with artifact URL & inline preview.",
     args: "image_url, format (webp|avif|png|jpeg), width, height, quality, strip_metadata",
+  },
+  {
+    name: "win_js_render_markdown",
+    price: "$0.015 flat",
+    badge: "SPA → Markdown",
+    ru: "Открывает любой SPA или защищённый сайт в реальном Windows Chrome/Edge, ждёт гидратации и отдаёт чистый структурированный Markdown, метаданные и ссылки.",
+    en: "Renders any SPA or bot-protected URL in real desktop Windows Chrome/Edge and returns clean structured Markdown, metadata, and extracted links.",
+    args: "url, wait_ms, scroll_to_bottom, include_links, max_chars",
+  },
+  {
+    name: "win_visual_diff_qa",
+    price: "$0.04 flat",
+    badge: "Pixel Visual Diff",
+    ru: "Сравнивает два URL (до/после) в реальном десктопном Chrome/Edge, считает процент расхождения пикселей и возвращает WebP-карту изменений.",
+    en: "Captures two public URLs (baseline vs candidate) in real Windows Chrome/Edge, computes pixel diff %, and returns a highlighted WebP diff image.",
+    args: "url_a, url_b, viewport, wait_ms, full_page",
+  },
+  {
+    name: "win_video_storyboard",
+    price: "$0.02 flat",
+    badge: "Video → Grid",
+    ru: "Снимает метаданные через ffprobe и собирает 2–12 равномерных ключевых кадров видео в одну WebP-сетку, чтобы LLM поняла видео за один вызов.",
+    en: "Probes a video URL with ffprobe and composites 2-12 evenly spaced keyframes into a single WebP storyboard grid for one-call LLM inspection.",
+    args: "video_url, frame_count (2..12)",
+  },
+  {
+    name: "win_page_full_pack",
+    price: "$0.05 flat",
+    badge: "All-in-One Pack",
+    ru: "Композитный аудит за один вызов: чистый Markdown страницы + Core Web Vitals + SEO/A11y-проверки + WebP-скриншот реального Windows-браузера.",
+    en: "Composite all-in-one inspection: clean Markdown + Core Web Vitals + SEO/A11y audit + WebP screenshot in a single browser call.",
+    args: "url, viewport, wait_ms, max_chars",
   },
 ] as const;
 
@@ -175,8 +211,8 @@ const D = {
     },
   ],
   toolsTitle: {
-    ru: "7 инструментов и прозрачный прайс (x402 USDC)",
-    en: "7 Tools & Transparent Pricing (x402 USDC)",
+    ru: "11 инструментов и прозрачный прайс (x402 USDC)",
+    en: "11 Tools & Transparent Pricing (x402 USDC)",
   },
   toolsSub: {
     ru: "Discovery-методы (initialize, ping, tools/list, server/discover) работают бесплатно (< 50 мс). Оплата списывается только при вызове tools/call.",

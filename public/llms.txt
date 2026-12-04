@@ -21,6 +21,10 @@ Cloud Linux containers fail on hardware WebGL, break Microsoft Office layouts/fo
 - `win_website_perf_audit` ($0.035 flat): Real desktop Windows Core Web Vitals (TTFB, FCP, LCP, CLS) and SEO/Accessibility audit.
 - `win_doc_convert` ($0.03 flat): Native MS Office COM conversion (DOCX/XLSX/PPTX to PDF, HTML, TXT, CSV).
 - `win_image_pipeline` ($0.015 flat): High-speed libvips/sharp image optimization, resizing, EXIF stripping, and WebP/AVIF/PNG/JPEG conversion.
+- `win_js_render_markdown` ($0.015 flat): Render any SPA or bot-protected URL in desktop Windows Chrome/Edge and return clean structured Markdown, metadata, and links.
+- `win_visual_diff_qa` ($0.04 flat): Pixel-level visual diff between two URLs in real Windows Chrome/Edge with highlighted WebP diff image.
+- `win_video_storyboard` ($0.02 flat): Probe video via ffprobe and composite 2-12 keyframes into a single WebP storyboard grid for LLMs.
+- `win_page_full_pack` ($0.05 flat): Composite Markdown + Core Web Vitals + SEO/A11y audit + WebP screenshot in one call.
 
 ## AppSeal Security Scanner
 - **Web Scanner**: https://appseal.online
