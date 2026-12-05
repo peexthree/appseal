@@ -179,7 +179,7 @@ export function NodeView() {
     setDemoLoading(true);
     setDemoResult(null);
     try {
-      const res = await fetch("/api/node-demo", {
+      const res = await fetch("https://mcp.appseal.online/demo/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
