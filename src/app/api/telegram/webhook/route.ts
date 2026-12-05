@@ -330,6 +330,90 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Appseal Node API Key flow (/start node_key, /nodekey, or callback node_trial)
+  if (raw === "/start node_key" || raw === "/nodekey") {
+    const text =
+      lang === "en"
+        ? "<b>Appseal Node — Native Windows MCP</b>\n\nConnect Cursor, Claude Desktop, or Windsurf to 15 Windows tools (Direct3D WebGL, MS Office COM, NVENC).\n\n• <b>Free trial:</b> $0.50 (~15–30 calls)\n• <b>Packs:</b> $5 (~150 calls) / $15 (~500 calls)"
+        : "<b>Appseal Node — нативный Windows MCP</b>\n\nПодключите Cursor, Claude Desktop или Windsurf к 15 инструментам на Windows (Direct3D WebGL, MS Office COM, NVENC).\n\n• <b>Пробный ключ:</b> $0.50 (~15–30 вызовов бесплатно)\n• <b>Пакеты:</b> $5 (~150 вызовов) / $15 (~500 вызовов)";
+    await sendTelegramMessage(
+      chatId,
+      text,
+      {
+        inline_keyboard: [
+          [{ text: lang === "en" ? "🔑 Get Free Trial Key ($0.50)" : "🔑 Получить пробный ключ ($0.50)", callback_data: "node_trial" }],
+          [{ text: "🌐 appseal.online/node", url: "https://appseal.online/node" }],
+        ],
+      },
+      "HTML",
+    );
+    return NextResponse.json({ ok: true });
+  }
+
+  if (callbackData === "node_trial") {
+    typing(chatId);
+    const botSecret = process.env.NODE_BOT_SECRET || "";
+    if (!botSecret) {
+      await sendTelegramMessage(
+        chatId,
+        lang === "en"
+          ? "Automated key issuance is not configured yet (NODE_BOT_SECRET missing)."
+          : "Автовыдача ключей ещё не настроена (не задан NODE_BOT_SECRET).",
+      );
+      return NextResponse.json({ ok: true });
+    }
+    const lockRes = await redisCommand(["SET", `node_trial:${chatId}`, "1", "NX", "EX", "2592000"]).catch(() => null);
+    if (lockRes !== "OK") {
+      await sendTelegramMessage(
+        chatId,
+        lang === "en"
+          ? "You already claimed a free trial key. Top-up packs ($5 / $15) are available via @peexthree."
+          : "Вы уже получили пробный ключ. Для пополнения ($5 / $15) напишите @peexthree.",
+      );
+      return NextResponse.json({ ok: true });
+    }
+    try {
+      const issueRes = await fetch("https://mcp.appseal.online/internal/bot/issue-key", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Node-Bot-Secret": botSecret,
+        },
+        body: JSON.stringify({ label: `TG ${chatId}`, amount_usd: 0.5 }),
+        signal: AbortSignal.timeout(10000),
+      });
+      const issued = (await issueRes.json()) as { ok?: boolean; rawKey?: string };
+      if (!issueRes.ok || !issued.ok || !issued.rawKey) {
+        await redisCommand(["DEL", `node_trial:${chatId}`]).catch(() => null);
+        await sendTelegramMessage(chatId, lang === "en" ? "Node is temporarily unreachable. Try again later." : "Нода временно недоступна. Попробуйте чуть позже.");
+        return NextResponse.json({ ok: true });
+      }
+      const cfg = JSON.stringify(
+        {
+          mcpServers: {
+            "appseal-node": {
+              type: "streamable-http",
+              url: "https://mcp.appseal.online/mcp",
+              headers: { Authorization: `Bearer ${issued.rawKey}` },
+            },
+          },
+        },
+        null,
+        2,
+      );
+      await sendTelegramMessage(
+        chatId,
+        `✅ <b>Appseal Node API Key ($0.50)</b>\n\n<code>${issued.rawKey}</code>\n\n<b>Cursor / Claude Desktop config:</b>\n<pre>${cfg}</pre>`,
+        undefined,
+        "HTML",
+      );
+    } catch {
+      await redisCommand(["DEL", `node_trial:${chatId}`]).catch(() => null);
+      await sendTelegramMessage(chatId, lang === "en" ? "Failed to contact Appseal Node." : "Не удалось связаться с Appseal Node.");
+    }
+    return NextResponse.json({ ok: true });
+  }
+
   const state = await loadState(chatId);
   const step = handleBotInput(state, raw, lang);
 

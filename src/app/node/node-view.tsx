@@ -518,12 +518,12 @@ export function NodeView() {
                 : "For Cursor, Claude Desktop, and teams. $5 (~150 calls) or $15 (~500 calls). Pay by card or USDT/USDC — key issued in 1 minute."}
             </p>
             <a
-              href="https://t.me/peexthree?text=Appseal%20Node%20API%20Key%20($5)"
+              href="https://t.me/AppSeal_Monitor_Bot?start=node_key"
               target="_blank"
               rel="noopener"
               className="btn-premium mt-4 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold text-[#090d16]"
             >
-              {lang === "ru" ? "Получить ключ в Telegram ($5 / $15)" : "Get API Key on Telegram ($5 / $15)"}
+              {lang === "ru" ? "Получить ключ через @AppSeal_Monitor_Bot" : "Get Key via @AppSeal_Monitor_Bot"}
             </a>
           </div>
           <div className="appseal-card rounded-xl p-6">
