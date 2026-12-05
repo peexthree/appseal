@@ -74,7 +74,7 @@ function contentSecurityPolicy(scriptSrc: string, styleSrc: string): string {
     `style-src ${styleSrc}`,
     "img-src 'self' data: blob: https://mc.yandex.ru",
     "font-src 'self' data:",
-    "connect-src 'self' https://mc.yandex.ru",
+    "connect-src 'self' https://mcp.appseal.online https://mc.yandex.ru",
     "frame-src https://mc.yandex.ru",
     "frame-ancestors 'none'",
     "base-uri 'self'",
