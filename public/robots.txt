@@ -1,16 +1,37 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
 User-agent: *
 Allow: /
+Allow: /node
+Allow: /en/node
+Allow: /llms.txt
+
+User-agent: Google-Extended
+Allow: /node
+Allow: /en/node
+Allow: /llms.txt
+
+User-agent: GPTBot
+Allow: /node
+Allow: /en/node
+Allow: /llms.txt
+
+User-agent: ChatGPT-User
+Allow: /node
+Allow: /en/node
+Allow: /llms.txt
+
+User-agent: ClaudeBot
+Allow: /node
+Allow: /en/node
+Allow: /llms.txt
+
+User-agent: PerplexityBot
+Allow: /node
+Allow: /en/node
+Allow: /llms.txt
+
+User-agent: OAI-SearchBot
+Allow: /node
+Allow: /en/node
+Allow: /llms.txt
 
 Sitemap: https://appseal.online/sitemap.xml

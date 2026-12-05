@@ -7,7 +7,8 @@
 - **MCP Endpoint (Streamable HTTP)**: https://mcp.appseal.online/mcp
 - **Discovery Manifest**: https://mcp.appseal.online/.well-known/mcp.json
 - **Health Check**: https://mcp.appseal.online/health
-- **Payment Protocol**: x402 v2 (USDC on Base, `eip155:8453`)
+- **Free Demo Sandbox**: `POST https://mcp.appseal.online/demo/run` (up to 3 calls/day per IP, 30/hr global)
+- **Authentication & Payment**: Dual model — `Authorization: Bearer <API_KEY>` (prepaid $5/$15 packs) OR `x402 v2` (USDC on Base, `eip155:8453`)
 - **Free Protocol Methods**: `initialize`, `ping`, `tools/list`, `server/discover`
 
 ### Why AI Agents Use Appseal Node
