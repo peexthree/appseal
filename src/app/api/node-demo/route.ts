@@ -27,8 +27,19 @@ export async function POST(req: NextRequest) {
       cache: "no-store",
     });
 
-    const data = await res.json();
-    return NextResponse.json(data, { status: res.status });
+    const rawText = await res.text();
+    try {
+      const data = JSON.parse(rawText);
+      return NextResponse.json(data, { status: res.status });
+    } catch {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Node returned non-JSON response (HTTP ${res.status}). Make sure Appseal Node is running the latest build.`,
+        },
+        { status: res.status >= 400 ? res.status : 502 },
+      );
+    }
   } catch (err: unknown) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "Demo request failed" },
