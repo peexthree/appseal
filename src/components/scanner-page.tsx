@@ -1496,15 +1496,13 @@ export function ScannerPage({
                   100% { transform: translateX(-50%); }
                 }
                 .appseal-marquee-track {
-                  display: flex;
-                  width: max-content;
                   animation: appseal-marquee 32s linear infinite;
                 }
                 .appseal-marquee-track:hover {
                   animation-play-state: paused;
                 }
               `}</style>
-              <div className="appseal-marquee-track gap-4 py-1">
+              <div className="appseal-marquee-track flex w-max flex-row flex-nowrap gap-4 py-1">
                 {[0, 1].map((dup) =>
                   [
                     {
