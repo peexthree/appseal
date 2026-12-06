@@ -380,6 +380,16 @@ export function ScannerPage({
   const [cycleSeed, setCycleSeed] = useState(0);
   const cycleHold = hoverHold || focusHold;
   const [caseCopied, setCaseCopied] = useState(false);
+  const [caseIdx, setCaseIdx] = useState(0);
+  const [casePaused, setCasePaused] = useState(false);
+
+  useEffect(() => {
+    if (casePaused) return;
+    const id = window.setInterval(() => {
+      setCaseIdx((cur) => (cur + 1) % 5);
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [casePaused]);
   const [url, setUrl] = useState("");
   const [consent, setConsent] = useState(true);
   // private scan: keep the result out of the public registry (Pass-only,
@@ -1401,8 +1411,8 @@ export function ScannerPage({
         <section
           className="appseal-sect relative py-14"
           aria-label={t(lang, "caseTitle")}
-          onMouseEnter={() => setCycleHold(true)}
-          onMouseLeave={() => setCycleHold(false)}
+          onMouseEnter={() => setCasePaused(true)}
+          onMouseLeave={() => setCasePaused(false)}
         >
           <SectionHead eyebrow={EYEBROWS.case[lang]} title={t(lang, "caseTitle")} sub={t(lang, "caseSub")} count="04" />
           <Reveal className="mt-8">
@@ -1414,12 +1424,12 @@ export function ScannerPage({
                 { id: "slime", label: "slime-colony.vercel.app" },
                 { id: "ahmetova", label: "ahmetova.vercel.app" },
               ].map((c, idx) => {
-                const active = (cycleSeed % 5) === idx;
+                const active = caseIdx === idx;
                 return (
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => setCycleSeed(idx)}
+                    onClick={() => setCaseIdx(idx)}
                     className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition ${
                       active
                         ? "border-sky-400/60 bg-sky-500/15 text-sky-300"
@@ -1539,7 +1549,7 @@ export function ScannerPage({
                   linkHref: "https://ahmetova.vercel.app",
                 },
               ];
-              const activeCase = cases[cycleSeed % cases.length];
+              const activeCase = cases[caseIdx % cases.length];
               return (
                 <div className="appseal-ring mx-auto max-w-3xl">
                   <div className="appseal-glass-outer rounded-[15px] p-6 sm:p-8">
