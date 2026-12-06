@@ -1487,6 +1487,106 @@ export function ScannerPage({
                 </a>
               </div>
             </div>
+
+            {/* auto-scrolling showcase of verified/built projects */}
+            <div className="mx-auto mt-8 max-w-5xl overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+              <style>{`
+                @keyframes appseal-marquee {
+                  0% { transform: translateX(0); }
+                  100% { transform: translateX(-50%); }
+                }
+                .appseal-marquee-track {
+                  display: flex;
+                  width: max-content;
+                  animation: appseal-marquee 32s linear infinite;
+                }
+                .appseal-marquee-track:hover {
+                  animation-play-state: paused;
+                }
+              `}</style>
+              <div className="appseal-marquee-track gap-4 py-1">
+                {[0, 1].map((dup) =>
+                  [
+                    {
+                      domain: "akulenok-tmz.ru",
+                      href: "https://akulenok-tmz.ru",
+                      badge: "A+ · 100/100",
+                      badgeCls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+                      title: lang === "ru" ? "Семейный аквацентр «Акулёнок»" : "Akulenok Family Aquacenter",
+                      desc:
+                        lang === "ru"
+                          ? "Полный цикл AppSeal: закрыты CORS, заголовки безопасности и мета-теги за один промпт."
+                          : "Full AppSeal cycle: fixed CORS, security headers, and meta tags in one prompt.",
+                    },
+                    {
+                      domain: "purga.pro",
+                      href: "https://purga.pro",
+                      badge: lang === "ru" ? "Веб-сервис" : "Web Service",
+                      badgeCls: "border-sky-500/30 bg-sky-500/10 text-sky-300",
+                      title: "Purga.pro",
+                      desc:
+                        lang === "ru"
+                          ? "Платформа и веб-инструменты с проверкой продакшн-конфигурации и защиты."
+                          : "Platform and web tools with verified production configuration and security.",
+                    },
+                    {
+                      domain: "appseal.online",
+                      href: "https://appseal.online",
+                      badge: "Self-checked",
+                      badgeCls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+                      title: "AppSeal",
+                      desc:
+                        lang === "ru"
+                          ? "Независимый пассивный сканер безопасности: 125 проверок и готовый промпт для ИИ."
+                          : "Independent passive security scanner: 125 checks and a ready-to-paste AI fix prompt.",
+                    },
+                    {
+                      domain: "slime-colony.vercel.app",
+                      href: "https://slime-colony.vercel.app",
+                      badge: lang === "ru" ? "Веб-игра" : "Web Game",
+                      badgeCls: "border-violet-500/30 bg-violet-500/10 text-violet-300",
+                      title: "Slime Colony",
+                      desc:
+                        lang === "ru"
+                          ? "Интерактивная браузерная игра на Vercel с быстрой загрузкой и чистым фронтендом."
+                          : "Interactive browser game deployed on Vercel with fast load and clean frontend.",
+                    },
+                    {
+                      domain: "ahmetova.vercel.app",
+                      href: "https://ahmetova.vercel.app",
+                      badge: lang === "ru" ? "Портфолио" : "Portfolio",
+                      badgeCls: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+                      title: lang === "ru" ? "Портфолио художника" : "Artist Portfolio",
+                      desc:
+                        lang === "ru"
+                          ? "Витрина работ художника: адаптивная галерея, оптимизация изображений и HTTPS."
+                          : "Artist showcase: responsive gallery, optimized imagery, and HTTPS.",
+                    },
+                  ].map((item) => (
+                    <a
+                      key={`${dup}-${item.domain}`}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex w-72 shrink-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] p-4 transition hover:border-sky-500/40 hover:bg-white/[0.045]"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-mono text-[11px] font-semibold text-slate-400 group-hover:text-sky-300">
+                            {item.domain}
+                          </span>
+                          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${item.badgeCls}`}>
+                            {item.badge}
+                          </span>
+                        </div>
+                        <p className="font-display mt-2.5 text-sm font-bold text-slate-100">{item.title}</p>
+                        <p className="mt-1.5 text-[12px] leading-relaxed text-slate-400">{item.desc}</p>
+                      </div>
+                    </a>
+                  ))
+                )}
+              </div>
+            </div>
           </Reveal>
         </section>
 
