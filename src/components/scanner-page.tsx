@@ -1715,6 +1715,12 @@ export function ScannerPage({
                 </span>
                 <div className="appseal-glass-panel flex h-full flex-col rounded-2xl border border-emerald-400/60 p-6 shadow-[0_0_32px_-8px_rgba(52,211,153,0.55),0_0_90px_-28px_rgba(52,211,153,0.4)]">
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl bg-emerald-400/[0.05]" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/covers/launch-pass.jpg"
+                    alt="Appseal Launch Pass"
+                    className="mb-4 aspect-[5/2] w-full rounded-xl border border-emerald-400/25 object-cover"
+                  />
                   <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planLP")}</p>
                   <p className="font-display mt-4 text-5xl font-extrabold text-emerald-400 drop-shadow-[0_0_16px_rgba(52,211,153,0.35)]">{t(lang, "planLPPrice")}</p>
                   <p className="mt-2 text-[11px] leading-snug text-slate-400">{t(lang, "planLPSub")}</p>
@@ -1758,6 +1764,12 @@ export function ScannerPage({
                 intensity={0.45}
                 spotlightSize={280}
               >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/covers/pro-pass.jpg"
+                  alt="Appseal Pro Pass"
+                  className="mb-4 aspect-[5/2] w-full rounded-xl border border-white/10 object-cover"
+                />
                 <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planPro")}</p>
                 <p className="font-display mt-4 text-4xl font-extrabold text-slate-100">
                   {t(lang, "planProPrice")}{" "}
@@ -1799,6 +1811,12 @@ export function ScannerPage({
                 intensity={0.45}
                 spotlightSize={280}
               >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/covers/agency-pack.jpg"
+                  alt="Appseal Agency Pack"
+                  className="mb-4 aspect-[5/2] w-full rounded-xl border border-white/10 object-cover"
+                />
                 <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planAgencyTitle")}</p>
                 <p className="font-display mt-4 text-4xl font-extrabold text-slate-100">
                   {t(lang, "planAgencyPrice")}{" "}

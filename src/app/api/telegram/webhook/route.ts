@@ -443,6 +443,15 @@ export async function POST(req: NextRequest) {
       const provider = step.intent.provider;
       const nodePack = step.intent.nodePack;
       const kind = nodePack === 15 ? "node15" : "node5";
+      const botToken = process.env.TELEGRAM_BOT_TOKEN;
+      if (botToken) {
+        const photoUrl = `https://appseal.online/images/covers/node-pack-${nodePack}.jpg`;
+        fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, photo: photoUrl }),
+        }).catch(() => {});
+      }
       try {
         const url = await createPurchase(provider, "", step.intent.email, nonce, kind, chatId, undefined, step.lang);
         const paidState: BotState = { ...step.state, provider, nonce };
