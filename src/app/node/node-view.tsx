@@ -532,6 +532,12 @@ export function NodeView() {
             </a>
           </div>
           <div className="appseal-card rounded-xl border border-sky-400/25 p-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/covers/node-pack-5.jpg"
+              alt="Appseal Node API Key Pack $5"
+              className="mb-4 aspect-[5/2] w-full rounded-lg border border-slate-800 object-cover"
+            />
             <h3 className="text-lg font-bold text-slate-100">
               {lang === "ru" ? "Пак $5 - ~150 вызовов" : "$5 pack - ~150 calls"}
             </h3>
@@ -540,6 +546,16 @@ export function NodeView() {
                 ? "490 ₽ картой РФ (ЮKassa) или $5 зарубежной картой. Кредит придёт на твой ключ автоматически после оплаты."
                 : "$5 by international card. The credit lands on your key automatically right after the payment."}
             </p>
+            <details className="mt-3 text-xs text-slate-400">
+              <summary className="cursor-pointer font-medium text-sky-400 hover:text-sky-300">
+                {lang === "ru" ? "Подробнее о паке и подключении" : "Pack & setup details"}
+              </summary>
+              <ul className="mt-2 list-disc space-y-1 pl-4">
+                <li>{lang === "ru" ? "Баланс $5.00 без срока сгорания (~150 вызовов инструментов Windows MCP)." : "$5.00 balance with no expiration (~150 Windows MCP tool calls)."}</li>
+                <li>{lang === "ru" ? "Если у тебя уже есть ключ в боте, сумма добавится на него — конфиг менять не нужно." : "If you already have a key in the bot, credit is added to it — no config change needed."}</li>
+                <li>{lang === "ru" ? "Работает в Cursor, Windsurf и Claude Desktop (через mcp-remote)." : "Works in Cursor, Windsurf, and Claude Desktop (via mcp-remote)."}</li>
+              </ul>
+            </details>
             <a
               href="https://t.me/AppSeal_Monitor_Bot?start=node_pack5"
               target="_blank"
@@ -550,6 +566,12 @@ export function NodeView() {
             </a>
           </div>
           <div className="appseal-card rounded-xl border border-sky-400/25 p-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/covers/node-pack-15.jpg"
+              alt="Appseal Node API Key Pack $15"
+              className="mb-4 aspect-[5/2] w-full rounded-lg border border-slate-800 object-cover"
+            />
             <h3 className="text-lg font-bold text-slate-100">
               {lang === "ru" ? "Пак $15 - ~500 вызовов" : "$15 pack - ~500 calls"}
             </h3>
@@ -558,6 +580,16 @@ export function NodeView() {
                 ? "1 490 ₽ картой РФ (ЮKassa) или $15 зарубежной картой. Тот же ключ, тот же конфиг - просто больше баланса."
                 : "$15 by international card. Same key, same config - just more balance."}
             </p>
+            <details className="mt-3 text-xs text-slate-400">
+              <summary className="cursor-pointer font-medium text-sky-400 hover:text-sky-300">
+                {lang === "ru" ? "Подробнее о паке и подключении" : "Pack & setup details"}
+              </summary>
+              <ul className="mt-2 list-disc space-y-1 pl-4">
+                <li>{lang === "ru" ? "Баланс $15.00 без срока сгорания (~500 вызовов — выгодно для регулярной работы)." : "$15.00 balance with no expiration (~500 calls — best for regular workflows)."}</li>
+                <li>{lang === "ru" ? "Пополняет действующий ключ или выдаёт новый с готовым конфигом прямо в чат." : "Tops up your active key or issues a new one with a ready config right in chat."}</li>
+                <li>{lang === "ru" ? "Оплата картой РФ (ЮKassa) или зарубежной картой (Lava.top)." : "Pay via Russian card (YooKassa) or international card (Lava.top)."}</li>
+              </ul>
+            </details>
             <a
               href="https://t.me/AppSeal_Monitor_Bot?start=node_pack15"
               target="_blank"
