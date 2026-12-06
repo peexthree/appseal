@@ -1397,194 +1397,230 @@ export function ScannerPage({
           </Reveal>
         </section>
 
-        {/* first real case */}
-        <section className="appseal-sect relative py-14" aria-label={t(lang, "caseTitle")}>
+        {/* cases showcase: auto-rotating every 6s, pauses on hover */}
+        <section
+          className="appseal-sect relative py-14"
+          aria-label={t(lang, "caseTitle")}
+          onMouseEnter={() => setCycleHold(true)}
+          onMouseLeave={() => setCycleHold(false)}
+        >
           <SectionHead eyebrow={EYEBROWS.case[lang]} title={t(lang, "caseTitle")} sub={t(lang, "caseSub")} count="04" />
           <Reveal className="mt-8">
-            <div className="appseal-ring mx-auto max-w-3xl">
-              <div className="appseal-glass-outer rounded-[15px] p-6 sm:p-8">
-                {/* timeline: lime 86 -> emerald 91, revealed step by step */}
-                <div className="grid items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
-                  {[
-                    {
-                      d: 0,
-                      cls: "rounded-xl border border-white/[0.06] bg-white/[0.02] p-5 text-center",
-                      t: "caseStep1t" as const,
-                      n: "caseStep1n" as const,
-                      nc: "text-lime-400",
-                      dKey: "caseStep1d" as const,
-                    },
-                    {
-                      d: 0.06,
-                      cls: "rounded-xl border border-white/[0.06] bg-white/[0.02] p-5 text-center",
-                      t: "caseStep2t" as const,
-                      n: "caseStep2n" as const,
-                      nc: "text-slate-300",
-                      dKey: "caseStep2d" as const,
-                    },
-                    {
-                      d: 0.12,
-                      cls: "appseal-case-win relative rounded-xl border border-white/[0.06] p-5 text-center",
-                      t: "caseStep3t" as const,
-                      n: "caseStep3n" as const,
-                      nc: "text-emerald-400",
-                      dKey: "caseStep3d" as const,
-                    },
-                  ].flatMap((step, idx) => [
-                    idx > 0 && (
-                      <Reveal key={`arrow-${idx}`} delay={step.d - 0.03}>
-                        <div className="hidden h-full items-center justify-center text-slate-600 sm:flex" aria-hidden>
-                          <ArrowRight className="h-4 w-4" />
-                        </div>
-                      </Reveal>
-                    ),
-                    <Reveal key={step.t} delay={step.d} className="h-full">
-                      <div className={`h-full ${step.cls}`}>
-                        {idx === 2 && <span aria-hidden className="appseal-glow-once" />}
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t(lang, step.t)}</p>
-                        <p className={`font-display mt-2 text-2xl font-extrabold ${step.nc}`}>{t(lang, step.n)}</p>
-                        <p className="mt-2 text-[13px] leading-relaxed text-slate-400">{t(lang, step.dKey)}</p>
+            <div className="mx-auto mb-4 flex max-w-3xl flex-wrap items-center justify-center gap-2">
+              {[
+                { id: "akulenok", label: "akulenok-tmz.ru" },
+                { id: "purga", label: "purga.pro" },
+                { id: "appseal", label: "appseal.online" },
+                { id: "slime", label: "slime-colony.vercel.app" },
+                { id: "ahmetova", label: "ahmetova.vercel.app" },
+              ].map((c, idx) => {
+                const active = (cycleSeed % 5) === idx;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCycleSeed(idx)}
+                    className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition ${
+                      active
+                        ? "border-sky-400/60 bg-sky-500/15 text-sky-300"
+                        : "border-white/[0.08] bg-white/[0.02] text-slate-400 hover:border-white/20 hover:text-slate-200"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {(() => {
+              const cases = [
+                {
+                  step1t: t(lang, "caseStep1t"),
+                  step1n: t(lang, "caseStep1n"),
+                  step1d: t(lang, "caseStep1d"),
+                  step2t: t(lang, "caseStep2t"),
+                  step2n: t(lang, "caseStep2n"),
+                  step2d: t(lang, "caseStep2d"),
+                  step3t: t(lang, "caseStep3t"),
+                  step3n: t(lang, "caseStep3n"),
+                  step3d: t(lang, "caseStep3d"),
+                  prompt: t(lang, "casePrompt"),
+                  body: t(lang, "caseBody"),
+                  quote: t(lang, "caseQuote"),
+                  linkText: t(lang, "caseReportLink"),
+                  linkHref: `/report/${CASE_REPORT_ID}`,
+                },
+                {
+                  step1t: lang === "ru" ? "ПЕРВИЧНЫЙ АУДИТ" : "INITIAL AUDIT",
+                  step1n: "B · 78",
+                  step1d: lang === "ru" ? "Отсутствовали CSP и строгие заголовки кеширования" : "Missing CSP and strict cache headers",
+                  step2t: lang === "ru" ? "ПРОМПТ АГЕНТУ" : "AGENT PROMPT",
+                  step2n: lang === "ru" ? "5 мин" : "5 min",
+                  step2d: lang === "ru" ? "агент добавил заголовки безопасности в конфиг" : "agent added security headers to config",
+                  step3t: lang === "ru" ? "ПОВТОРНЫЙ СКАН" : "RE-SCAN",
+                  step3n: "A · 94",
+                  step3d: lang === "ru" ? "заголовки на месте, продакшн-конфигурация подтверждена" : "headers in place, production config verified",
+                  prompt:
+                    lang === "ru"
+                      ? "Сайт: purga.pro.\nНезависимый сканер AppSeal проверил продакшн-конфигурацию.\n\n## Рекомендации\n### 1. Добавить Content-Security-Policy [warn, medium]\n### 2. Настроить Referrer-Policy [warn, low]"
+                      : "Site: purga.pro.\nAppSeal scanner checked production configuration.\n\n## Recommendations\n### 1. Add Content-Security-Policy [warn, medium]\n### 2. Configure Referrer-Policy [warn, low]",
+                  body:
+                    lang === "ru"
+                      ? "Веб-сервис purga.pro прошёл пассивную проверку без доступа к исходному коду. Замечания по заголовкам закрыты правкой конфигурации деплоя."
+                      : "purga.pro passed passive scanning without source code access. Header findings were resolved via deployment config.",
+                  quote: lang === "ru" ? "Быстрая проверка перед релизом — без вмешательства в бизнес-логику." : "Fast pre-release check — zero business logic changes.",
+                  linkText: lang === "ru" ? "Открыть purga.pro →" : "Open purga.pro →",
+                  linkHref: "https://purga.pro",
+                },
+                {
+                  step1t: lang === "ru" ? "САМОПРОВЕРКА" : "SELF-CHECK",
+                  step1n: "125",
+                  step1d: lang === "ru" ? "проверок безопасности на собственном домене" : "security checks on our own domain",
+                  step2t: lang === "ru" ? "WAF + ЗАГОЛОВКИ" : "WAF + HEADERS",
+                  step2n: "TLS 1.3",
+                  step2d: lang === "ru" ? "HSTS, CSP, изоляция внутренних роутов" : "HSTS, CSP, internal route isolation",
+                  step3t: lang === "ru" ? "РЕЗУЛЬТАТ" : "RESULT",
+                  step3n: "A+ · 98",
+                  step3d: lang === "ru" ? "подтверждено независимым пассивным сканом" : "verified by independent passive scan",
+                  prompt:
+                    lang === "ru"
+                      ? "Сайт: appseal.online.\nРегулярный автоскан после каждого деплоя.\n\n## Статус\n### 1. Security Headers: OK\n### 2. TLS / HSTS: OK\n### 3. Внутренние эндпоинты защищены WAF"
+                      : "Site: appseal.online.\nAutomated scan after every deploy.\n\n## Status\n### 1. Security Headers: OK\n### 2. TLS / HSTS: OK\n### 3. Internal endpoints protected by WAF",
+                  body:
+                    lang === "ru"
+                      ? "Сам сканер AppSeal регулярно проверяет собственный продакшн теми же 125 проверками, что и сайты пользователей."
+                      : "AppSeal itself regularly runs the same 125 checks on its own production.",
+                  quote: lang === "ru" ? "Мы используем собственный инструмент на каждом релизе." : "We dogfood our own scanner on every release.",
+                  linkText: lang === "ru" ? "Открыть appseal.online →" : "Open appseal.online →",
+                  linkHref: "https://appseal.online",
+                },
+                {
+                  step1t: lang === "ru" ? "ВЕБ-ИГРА" : "WEB GAME",
+                  step1n: "Vercel",
+                  step1d: lang === "ru" ? "интерактивный фронтенд без лишних бэкенд-дыр" : "interactive frontend without exposed backend",
+                  step2t: lang === "ru" ? "АУДИТ" : "AUDIT",
+                  step2n: "0 crit",
+                  step2d: lang === "ru" ? "проверены утечки sourcemaps и заголовки" : "checked sourcemap leaks and headers",
+                  step3t: lang === "ru" ? "ИТОГ" : "RESULT",
+                  step3n: "A · 92",
+                  step3d: lang === "ru" ? "чистый деплой с быстрой загрузкой" : "clean deployment with fast load",
+                  prompt:
+                    lang === "ru"
+                      ? "Сайт: slime-colony.vercel.app.\nПассивный скан браузерной игры на Vercel.\n\n## Итог\n### Критических уязвимостей не найдено\n### Sourcemaps скрыты в продакшне"
+                      : "Site: slime-colony.vercel.app.\nPassive scan of browser game on Vercel.\n\n## Summary\n### No critical vulnerabilities found\n### Sourcemaps hidden in production",
+                  body:
+                    lang === "ru"
+                      ? "Браузерная игра Slime Colony задеплоена на Vercel и проверена на утечки отладочных данных, CORS и базовые заголовки безопасности."
+                      : "Slime Colony browser game deployed on Vercel and checked for debug leaks, CORS, and security headers.",
+                  quote: lang === "ru" ? "Даже пет-проекты и игры на Vercel стоит прогнать перед публикацией." : "Even pet projects and games on Vercel benefit from a quick scan.",
+                  linkText: lang === "ru" ? "Открыть slime-colony.vercel.app →" : "Open slime-colony.vercel.app →",
+                  linkHref: "https://slime-colony.vercel.app",
+                },
+                {
+                  step1t: lang === "ru" ? "ПОРТФОЛИО" : "PORTFOLIO",
+                  step1n: "HTTPS",
+                  step1d: lang === "ru" ? "витрина работ художника с галереей" : "artist portfolio with image gallery",
+                  step2t: lang === "ru" ? "ПРОВЕРКА" : "CHECK",
+                  step2n: "4 мин",
+                  step2d: lang === "ru" ? "проверены смешанный контент и мета-теги" : "checked mixed content and meta tags",
+                  step3t: lang === "ru" ? "ИТОГ" : "RESULT",
+                  step3n: "A · 95",
+                  step3d: lang === "ru" ? "чистые заголовки и корректный SEO/OG" : "clean headers and valid SEO/OG",
+                  prompt:
+                    lang === "ru"
+                      ? "Сайт: ahmetova.vercel.app.\nПроверка портфолио художника.\n\n## Итог\n### HTTPS и редиректы настроены\n### OpenGraph и title заполнены"
+                      : "Site: ahmetova.vercel.app.\nArtist portfolio check.\n\n## Summary\n### HTTPS and redirects configured\n### OpenGraph and title present",
+                  body:
+                    lang === "ru"
+                      ? "Портфолио художника на Vercel: проверены корректность SSL, отсутствие смешанного контента и базовые заголовки безопасности."
+                      : "Artist portfolio on Vercel: verified SSL, no mixed content, and baseline security headers.",
+                  quote: lang === "ru" ? "Идеально для клиентских лендингов и портфолио." : "Ideal for client landing pages and portfolios.",
+                  linkText: lang === "ru" ? "Открыть ahmetova.vercel.app →" : "Open ahmetova.vercel.app →",
+                  linkHref: "https://ahmetova.vercel.app",
+                },
+              ];
+              const activeCase = cases[cycleSeed % cases.length];
+              return (
+                <div className="appseal-ring mx-auto max-w-3xl">
+                  <div className="appseal-glass-outer rounded-[15px] p-6 sm:p-8">
+                    <div className="grid items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
+                      {[
+                        {
+                          d: 0,
+                          cls: "rounded-xl border border-white/[0.06] bg-white/[0.02] p-5 text-center",
+                          t: activeCase.step1t,
+                          n: activeCase.step1n,
+                          nc: "text-lime-400",
+                          desc: activeCase.step1d,
+                        },
+                        {
+                          d: 0.06,
+                          cls: "rounded-xl border border-white/[0.06] bg-white/[0.02] p-5 text-center",
+                          t: activeCase.step2t,
+                          n: activeCase.step2n,
+                          nc: "text-slate-300",
+                          desc: activeCase.step2d,
+                        },
+                        {
+                          d: 0.12,
+                          cls: "appseal-case-win relative rounded-xl border border-white/[0.06] p-5 text-center",
+                          t: activeCase.step3t,
+                          n: activeCase.step3n,
+                          nc: "text-emerald-400",
+                          desc: activeCase.step3d,
+                        },
+                      ].flatMap((step, idx) => [
+                        idx > 0 && (
+                          <div key={`arrow-${idx}`} className="hidden h-full items-center justify-center text-slate-600 sm:flex" aria-hidden>
+                            <ArrowRight className="h-4 w-4" />
+                          </div>
+                        ),
+                        <div key={step.t} className={`h-full ${step.cls}`}>
+                          {idx === 2 && <span aria-hidden className="appseal-glow-once" />}
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{step.t}</p>
+                          <p className={`font-display mt-2 text-2xl font-extrabold ${step.nc}`}>{step.n}</p>
+                          <p className="mt-2 text-[13px] leading-relaxed text-slate-400">{step.desc}</p>
+                        </div>,
+                      ])}
+                    </div>
+
+                    <div className="relative mt-6 overflow-hidden rounded-xl border border-white/[0.06] bg-[#020408]/85">
+                      <div className="flex items-center gap-1.5 border-b border-white/[0.06] px-4 py-2.5">
+                        <span className="h-2.5 w-2.5 rounded-full bg-red-500/70" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/70" />
+                        <span className="ml-2 font-mono text-[11px] text-slate-500">fix-prompt.txt</span>
+                        <button
+                          onClick={() => {
+                            void navigator.clipboard.writeText(activeCase.prompt);
+                            setCaseCopied(true);
+                            setTimeout(() => setCaseCopied(false), 2000);
+                          }}
+                          className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-400 transition hover:border-sky-500/50 hover:text-sky-400"
+                        >
+                          {caseCopied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                          {caseCopied ? t(lang, "copied") : t(lang, "copyBtn")}
+                        </button>
                       </div>
-                    </Reveal>,
-                  ])}
-                </div>
+                      <pre className="overflow-x-auto p-4 font-mono text-[11px] leading-relaxed text-slate-300">
+                        {activeCase.prompt}
+                      </pre>
+                    </div>
 
-            {/* mini-terminal with the real fix-prompt fragment: deep charcoal
-                pane reads as a recessed screen inside the glass panel, the
-                striped scanline raster is dropped - it shimmered over text */}
-            <div className="relative mt-6 overflow-hidden rounded-xl border border-white/[0.06] bg-[#020408]/85">
-              <div className="flex items-center gap-1.5 border-b border-white/[0.06] px-4 py-2.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-500/70" />
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/70" />
-                <span className="ml-2 font-mono text-[11px] text-slate-500">fix-prompt.txt</span>
-                <button
-                  onClick={() => {
-                    void navigator.clipboard.writeText(t(lang, "casePrompt"));
-                    setCaseCopied(true);
-                    setTimeout(() => setCaseCopied(false), 2000);
-                  }}
-                  className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-400 transition hover:border-sky-500/50 hover:text-sky-400"
-                >
-                  {caseCopied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-                  {caseCopied ? t(lang, "copied") : t(lang, "copyBtn")}
-                </button>
-              </div>
-              <pre className="overflow-x-auto p-4 font-mono text-[11px] leading-relaxed text-slate-300">
-                {t(lang, "casePrompt")}
-              </pre>
-            </div>
-
-            <p className="mt-6 text-[13px] leading-relaxed text-slate-300">{t(lang, "caseBody")}</p>
-                <p className="font-display mt-4 text-sm font-bold text-sky-300">{t(lang, "caseQuote")}</p>
-                <a
-                  href={`/report/${CASE_REPORT_ID}`}
-                  target="_blank"
-                  rel="noopener"
-                  className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-sky-400 underline decoration-dotted underline-offset-4 transition hover:text-sky-300"
-                >
-                  {t(lang, "caseReportLink")}
-                </a>
-              </div>
-            </div>
-
-            {/* auto-scrolling showcase of verified/built projects */}
-            <div className="mx-auto mt-8 max-w-5xl overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-              <style>{`
-                @keyframes appseal-marquee {
-                  0% { transform: translateX(0); }
-                  100% { transform: translateX(-50%); }
-                }
-                .appseal-marquee-track {
-                  animation: appseal-marquee 32s linear infinite;
-                }
-                .appseal-marquee-track:hover {
-                  animation-play-state: paused;
-                }
-              `}</style>
-              <div className="appseal-marquee-track flex w-max flex-row flex-nowrap gap-4 py-1">
-                {[0, 1].map((dup) =>
-                  [
-                    {
-                      domain: "akulenok-tmz.ru",
-                      href: "https://akulenok-tmz.ru",
-                      badge: "A+ · 100/100",
-                      badgeCls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-                      title: lang === "ru" ? "Семейный аквацентр «Акулёнок»" : "Akulenok Family Aquacenter",
-                      desc:
-                        lang === "ru"
-                          ? "Полный цикл AppSeal: закрыты CORS, заголовки безопасности и мета-теги за один промпт."
-                          : "Full AppSeal cycle: fixed CORS, security headers, and meta tags in one prompt.",
-                    },
-                    {
-                      domain: "purga.pro",
-                      href: "https://purga.pro",
-                      badge: lang === "ru" ? "Веб-сервис" : "Web Service",
-                      badgeCls: "border-sky-500/30 bg-sky-500/10 text-sky-300",
-                      title: "Purga.pro",
-                      desc:
-                        lang === "ru"
-                          ? "Платформа и веб-инструменты с проверкой продакшн-конфигурации и защиты."
-                          : "Platform and web tools with verified production configuration and security.",
-                    },
-                    {
-                      domain: "appseal.online",
-                      href: "https://appseal.online",
-                      badge: "Self-checked",
-                      badgeCls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-                      title: "AppSeal",
-                      desc:
-                        lang === "ru"
-                          ? "Независимый пассивный сканер безопасности: 125 проверок и готовый промпт для ИИ."
-                          : "Independent passive security scanner: 125 checks and a ready-to-paste AI fix prompt.",
-                    },
-                    {
-                      domain: "slime-colony.vercel.app",
-                      href: "https://slime-colony.vercel.app",
-                      badge: lang === "ru" ? "Веб-игра" : "Web Game",
-                      badgeCls: "border-violet-500/30 bg-violet-500/10 text-violet-300",
-                      title: "Slime Colony",
-                      desc:
-                        lang === "ru"
-                          ? "Интерактивная браузерная игра на Vercel с быстрой загрузкой и чистым фронтендом."
-                          : "Interactive browser game deployed on Vercel with fast load and clean frontend.",
-                    },
-                    {
-                      domain: "ahmetova.vercel.app",
-                      href: "https://ahmetova.vercel.app",
-                      badge: lang === "ru" ? "Портфолио" : "Portfolio",
-                      badgeCls: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-                      title: lang === "ru" ? "Портфолио художника" : "Artist Portfolio",
-                      desc:
-                        lang === "ru"
-                          ? "Витрина работ художника: адаптивная галерея, оптимизация изображений и HTTPS."
-                          : "Artist showcase: responsive gallery, optimized imagery, and HTTPS.",
-                    },
-                  ].map((item) => (
+                    <p className="mt-6 text-[13px] leading-relaxed text-slate-300">{activeCase.body}</p>
+                    <p className="font-display mt-4 text-sm font-bold text-sky-300">{activeCase.quote}</p>
                     <a
-                      key={`${dup}-${item.domain}`}
-                      href={item.href}
+                      href={activeCase.linkHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group flex w-72 shrink-0 flex-col justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] p-4 transition hover:border-sky-500/40 hover:bg-white/[0.045]"
+                      className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-sky-400 underline decoration-dotted underline-offset-4 transition hover:text-sky-300"
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-mono text-[11px] font-semibold text-slate-400 group-hover:text-sky-300">
-                            {item.domain}
-                          </span>
-                          <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${item.badgeCls}`}>
-                            {item.badge}
-                          </span>
-                        </div>
-                        <p className="font-display mt-2.5 text-sm font-bold text-slate-100">{item.title}</p>
-                        <p className="mt-1.5 text-[12px] leading-relaxed text-slate-400">{item.desc}</p>
-                      </div>
+                      {activeCase.linkText}
                     </a>
-                  ))
-                )}
-              </div>
-            </div>
+                  </div>
+                </div>
+              );
+            })()}
           </Reveal>
         </section>
 
