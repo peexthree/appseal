@@ -376,6 +376,11 @@ const SELF_HOSTS_BASE = new Set([
   "appseal.vercel.app",
   "appseal.ru",
   "akulenok-tmz.ru",
+  "purga.pro",
+  "purga-mocha.vercel.app",
+  "antitar.vercel.app",
+  "slime-colony.vercel.app",
+  "ahmetova.vercel.app",
 ]);
 
 /** A deployment can extend the base without a code change: SELF_HOSTS is a
