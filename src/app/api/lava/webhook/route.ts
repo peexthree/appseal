@@ -8,6 +8,7 @@ import {
   setChatPack,
 } from "@/lib/passes";
 import { ledgerPurchase } from "@/lib/db/index";
+import { settleAndDeliverNodePack, parseNodeMarker } from "@/lib/node-keys";
 import { secretsMatch } from "@/lib/sec";
 
 export const runtime = "nodejs";
@@ -59,6 +60,29 @@ export async function POST(req: NextRequest) {
   const parsedAmount = typeof rawAmount === "string" || typeof rawAmount === "number" ? Number(rawAmount) : NaN;
   const amount = Number.isFinite(parsedAmount) && parsedAmount > 0 ? parsedAmount : null;
   const host = (await getLavaInvoiceHost(invoiceId)) ?? "";
+  // Appseal Node pack invoices carry the "node5:<chatId>[:<lang>]" marker:
+  // settle = top the buyer's key up (or issue a fresh one) + deliver the card
+  const nodeMarker = parseNodeMarker(host);
+  if (nodeMarker) {
+    if (nodeMarker.chatId) {
+      await settleAndDeliverNodePack({
+        paymentId: invoiceId,
+        chatId: nodeMarker.chatId,
+        amountUsd: nodeMarker.pack,
+        lang: nodeMarker.lang,
+      });
+    }
+    void ledgerPurchase({
+      paymentId: invoiceId,
+      provider: "lava",
+      plan: nodeMarker.pack === 15 ? "node15" : "node5",
+      amount,
+      currency: "USD",
+      chatId: null,
+      status: "succeeded",
+    });
+    return NextResponse.json({ ok: true });
+  }
   // Agency Pack invoices carry the "pack:<chatId>" marker in the host field
   if (host.startsWith("pack")) {
     if (await ensurePackGranted(invoiceId)) {

@@ -475,8 +475,8 @@ export function NodeView() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-slate-300">
                   {lang === "ru"
-                    ? "Вставьте конфиг с вашим Bearer-ключом в Cursor, Claude Desktop или Windsurf:"
-                    : "Paste this config with your Bearer API key into Cursor, Claude Desktop, or Windsurf:"}
+                    ? "Вставьте конфиг с вашим Bearer-ключом в Cursor или Windsurf (для Claude Desktop нужен мост mcp-remote — бот пришлёт готовый конфиг):"
+                    : "Paste this config with your Bearer API key into Cursor or Windsurf (Claude Desktop uses the mcp-remote bridge — the bot sends the ready config):"}
                 </p>
                 <CopyCode code={API_KEY_CONFIG_JSON} label="JSON" />
               </div>
@@ -507,23 +507,64 @@ export function NodeView() {
         <h2 className="text-xl font-bold text-slate-100 sm:text-2xl">
           {lang === "ru" ? "Тарифы и пополнение" : "Pricing & Top-Up"}
         </h2>
+        <p className="mt-2 max-w-3xl text-sm text-slate-400">
+          {lang === "ru"
+            ? "Пак добавляет деньги на твой действующий ключ - конфиг в Cursor менять не нужно. Весь флоу - в боте: он спросит email для чека и пришлёт ключ с готовым конфигом прямо в чат."
+            : "A pack adds credit to your current key - no config change in Cursor. The whole flow runs in the bot: it asks for the receipt email and delivers the key with a ready-to-paste config right into the chat."}
+        </p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <div className="appseal-card rounded-xl border border-sky-400/25 p-6">
+          <div className="appseal-card rounded-xl border border-emerald-400/25 p-6">
             <h3 className="text-lg font-bold text-slate-100">
-              {lang === "ru" ? "Предоплаченный API-ключ ($5 / $15)" : "Prepaid API Key ($5 / $15)"}
+              {lang === "ru" ? "Пробный ключ - $0.50 бесплатно" : "Trial key - $0.50 free"}
             </h3>
             <p className="mt-2 text-sm text-slate-300">
               {lang === "ru"
-                ? "Для Cursor, Claude Desktop и команд. $5 (~150 вызовов) или $15 (~500 вызовов). Оплата картой, СБП или USDT/USDC — выдача ключа за 1 минуту."
-                : "For Cursor, Claude Desktop, and teams. $5 (~150 calls) or $15 (~500 calls). Pay by card or USDT/USDC — key issued in 1 minute."}
+                ? "Без карты и регистрации. ~15-30 вызовов на любые инструменты - хватит проверить всё на своих задачах. Один на чат."
+                : "No card, no signup. ~15-30 calls on any tools - enough to test everything on your tasks. One per chat."}
             </p>
             <a
               href="https://t.me/AppSeal_Monitor_Bot?start=node_key"
               target="_blank"
-              rel="noopener"
+              rel="noopener noreferrer"
+              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-400/20"
+            >
+              {lang === "ru" ? "Получить в @AppSeal_Monitor_Bot" : "Get it via @AppSeal_Monitor_Bot"}
+            </a>
+          </div>
+          <div className="appseal-card rounded-xl border border-sky-400/25 p-6">
+            <h3 className="text-lg font-bold text-slate-100">
+              {lang === "ru" ? "Пак $5 - ~150 вызовов" : "$5 pack - ~150 calls"}
+            </h3>
+            <p className="mt-2 text-sm text-slate-300">
+              {lang === "ru"
+                ? "490 ₽ картой РФ (ЮKassa) или $5 зарубежной картой. Кредит придёт на твой ключ автоматически после оплаты."
+                : "$5 by international card. The credit lands on your key automatically right after the payment."}
+            </p>
+            <a
+              href="https://t.me/AppSeal_Monitor_Bot?start=node_pack5"
+              target="_blank"
+              rel="noopener noreferrer"
               className="btn-premium mt-4 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold text-[#090d16]"
             >
-              {lang === "ru" ? "Получить ключ через @AppSeal_Monitor_Bot" : "Get Key via @AppSeal_Monitor_Bot"}
+              {lang === "ru" ? "Купить пак $5 через бот" : "Buy the $5 pack via the bot"}
+            </a>
+          </div>
+          <div className="appseal-card rounded-xl border border-sky-400/25 p-6">
+            <h3 className="text-lg font-bold text-slate-100">
+              {lang === "ru" ? "Пак $15 - ~500 вызовов" : "$15 pack - ~500 calls"}
+            </h3>
+            <p className="mt-2 text-sm text-slate-300">
+              {lang === "ru"
+                ? "1 490 ₽ картой РФ (ЮKassa) или $15 зарубежной картой. Тот же ключ, тот же конфиг - просто больше баланса."
+                : "$15 by international card. Same key, same config - just more balance."}
+            </p>
+            <a
+              href="https://t.me/AppSeal_Monitor_Bot?start=node_pack15"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-premium mt-4 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold text-[#090d16]"
+            >
+              {lang === "ru" ? "Купить пак $15 через бот" : "Buy the $15 pack via the bot"}
             </a>
           </div>
           <div className="appseal-card rounded-xl p-6">

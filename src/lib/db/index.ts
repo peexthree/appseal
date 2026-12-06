@@ -282,7 +282,7 @@ export async function hostScanHistory(host: string, limit = 20): Promise<HostSca
 export interface PurchaseLedgerRow {
   paymentId: string;
   provider: "yookassa" | "lava";
-  plan: "lpass" | "lpro" | "lpack";
+  plan: "lpass" | "lpro" | "lpack" | "node5" | "node15";
   amount?: number | null;
   currency?: string | null;
   chatId?: string | null;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPayment } from "@/lib/yookassa";
 import { activatePass, daysForKind, ensurePackGranted, setChatPack } from "@/lib/passes";
+import { settleAndDeliverNodePack } from "@/lib/node-keys";
 import { ledgerPurchase } from "@/lib/db/index";
 import { getConnIp, ipAllowed } from "@/lib/sec";
 
@@ -55,7 +56,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     const meta = payment.metadata ?? {};
-    const plan = meta.kind === "lpack" ? "lpack" : meta.kind === "lpro" ? "lpro" : "lpass";
+    const plan =
+      meta.kind === "lpack" ? "lpack"
+      : meta.kind === "lpro" ? "lpro"
+      : meta.kind === "node5" || meta.kind === "node15" ? meta.kind
+      : "lpass";
     const amt = Number(payment.amount?.value);
     const amount = Number.isFinite(amt) && amt > 0 ? amt : null;
     const currency = typeof payment.amount?.currency === "string" ? payment.amount.currency : null;
@@ -82,6 +87,30 @@ export async function POST(req: NextRequest) {
       // Agency Pack: grant 5 redeemable credits, bind the chat for /redeem
       if (await ensurePackGranted(payment.id)) {
         if (meta.chatId) await setChatPack(meta.chatId, payment.id);
+      }
+      void ledgerPurchase({
+        paymentId: payment.id,
+        provider: "yookassa",
+        plan,
+        amount,
+        currency,
+        chatId: null,
+        status: "succeeded",
+      });
+      return NextResponse.json({ ok: true });
+    }
+    if (meta.kind === "node5" || meta.kind === "node15") {
+      // Appseal Node pack: top the buyer's key up (or issue a fresh one) and
+      // deliver the card into their chat. Idempotent by payment id; a node
+      // hiccup parks the pack for the monitor-tick retry.
+      const ref = {
+        paymentId: payment.id,
+        chatId: typeof meta.chatId === "string" ? meta.chatId : "",
+        amountUsd: (meta.kind === "node15" ? 15 : 5) as 5 | 15,
+        lang: (meta.lang === "en" ? "en" : "ru") as "ru" | "en",
+      };
+      if (ref.chatId) {
+        await settleAndDeliverNodePack(ref);
       }
       void ledgerPurchase({
         paymentId: payment.id,

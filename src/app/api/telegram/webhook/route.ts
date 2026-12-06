@@ -36,6 +36,13 @@ import {
   botDeleteDone,
   botIdleKeyboard,
   botInvoiceKeyboard,
+  botNodeGuideText,
+  botNodeKeyboard,
+  botNodeKeysText,
+  botNodeNewText,
+  botNodePayText,
+  botNodeSection,
+  botNodeText,
   botPackPayText,
   botPayFail,
   botPayText,
@@ -62,6 +69,12 @@ import {
   parseRenewCallback,
   renewCarryDays,
 } from "@/lib/telegram-bot";
+import {
+  detachNodeChat,
+  issueTrialNodeKey,
+  listNodeKeys,
+  settleAndDeliverNodePack,
+} from "@/lib/node-keys";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -170,6 +183,15 @@ function toastFor(callbackData: string, lang: BotLang): string {
       return ru ? "Включаю наблюдение…" : "Enabling the watch…";
     case "myscans":
       return ru ? "Смотрю реестр…" : "Checking the registry…";
+    case "nodekey":
+      return ru ? "Открываю раздел…" : "Opening the section…";
+    case "node_trial":
+      return ru ? "Создаю пробный ключ…" : "Issuing the trial key…";
+    case "node_buy5":
+    case "node_buy15":
+      return ru ? "Открываю покупку…" : "Starting checkout…";
+    case "node_keys":
+      return ru ? "Смотрю ключи…" : "Checking the keys…";
     default:
       return ru ? "Секунду…" : "One moment…";
   }
@@ -185,14 +207,20 @@ async function createPurchase(
   host: string,
   email: string,
   nonce: string,
-  kind?: "lpack",
+  kind?: "lpack" | "node5" | "node15",
   chatId?: string,
   plan?: BotPlan,
+  lang?: BotLang,
 ): Promise<string> {
   const res = await fetch(`${HOSTED_ORIGIN}/api/purchase`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ host, email, nonce, provider, kind, chatId, plan }),
+    headers: {
+      "content-type": "application/json",
+      // marks the call as bot-originated: the purchase route swaps the shared
+      // server-IP quota for a per-chat one (every bot buyer shares one egress IP)
+      "x-appseal-bot": process.env.TELEGRAM_WEBHOOK_SECRET ?? "",
+    },
+    body: JSON.stringify({ host, email, nonce, provider, kind, chatId, plan, lang }),
     cache: "no-store",
   });
   const data = (await res.json().catch(() => ({}))) as { confirmationUrl?: string; error?: string };
@@ -202,7 +230,12 @@ async function createPurchase(
   return data.confirmationUrl;
 }
 
-async function checkStatus(nonce: string): Promise<{ status?: string; host?: string; until?: string }> {
+async function checkStatus(nonce: string): Promise<{
+  status?: string;
+  host?: string;
+  until?: string;
+  node?: { pack: number; paymentId: string };
+}> {
   const res = await fetch(`${HOSTED_ORIGIN}/api/purchase?nonce=${encodeURIComponent(nonce)}`, {
     cache: "no-store",
   });
@@ -210,6 +243,7 @@ async function checkStatus(nonce: string): Promise<{ status?: string; host?: str
     status?: string;
     host?: string;
     until?: string;
+    node?: { pack: number; paymentId: string };
     error?: string;
   };
 }
@@ -330,94 +364,108 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Appseal Node API Key flow (/start node_key, /nodekey, or callback node_trial)
-  if (raw === "/start node_key" || raw === "/nodekey") {
-    const text =
-      lang === "en"
-        ? "<b>Appseal Node — Native Windows MCP</b>\n\nConnect Cursor, Claude Desktop, or Windsurf to 15 Windows tools (Direct3D WebGL, MS Office COM, NVENC).\n\n• <b>Free trial:</b> $0.50 (~15–30 calls)\n• <b>Packs:</b> $5 (~150 calls) / $15 (~500 calls)"
-        : "<b>Appseal Node — нативный Windows MCP</b>\n\nПодключите Cursor, Claude Desktop или Windsurf к 15 инструментам на Windows (Direct3D WebGL, MS Office COM, NVENC).\n\n• <b>Пробный ключ:</b> $0.50 (~15–30 вызовов бесплатно)\n• <b>Пакеты:</b> $5 (~150 вызовов) / $15 (~500 вызовов)";
-    await sendTelegramMessage(
-      chatId,
-      text,
-      {
-        inline_keyboard: [
-          [{ text: lang === "en" ? "🔑 Get Free Trial Key ($0.50)" : "🔑 Получить пробный ключ ($0.50)", callback_data: "node_trial" }],
-          [{ text: "🌐 appseal.online/node", url: "https://appseal.online/node" }],
-        ],
-      },
-      "HTML",
-    );
+  // Appseal Node section (/start node_key deep link from appseal.online/node).
+  // /nodekey typed or tapped travels through the machine (node_section intent
+  // further below); the deep link is answered here because /start with an
+  // unknown param would fall through to the greeting. Answered before the
+  // dialog state is loaded: opening the section never touches an open dialog.
+  if (raw === "/start node_key") {
+    typing(chatId);
+    await sendTelegramMessage(chatId, botNodeSection(lang), botNodeKeyboard(lang), "HTML");
     return NextResponse.json({ ok: true });
   }
 
   if (callbackData === "node_trial") {
     typing(chatId);
-    const botSecret = process.env.NODE_BOT_SECRET || "";
-    if (!botSecret) {
+    // one trial per chat: SET NX wins once. redisCommand answers null both for
+    // "already set" and for "store unreachable" - the follow-up GET tells them
+    // apart, because a store hiccup must not refuse the trial
+    const trialKey = `node_trial:${chatId}`;
+    const fresh = await redisCommand<string>(["SET", trialKey, "1", "NX", "EX", "2592000"]);
+    if (fresh !== "OK" && (await redisCommand<string>(["GET", trialKey]))) {
       await sendTelegramMessage(
         chatId,
-        lang === "en"
-          ? "Automated key issuance is not configured yet (NODE_BOT_SECRET missing)."
-          : "Автовыдача ключей ещё не настроена (не задан NODE_BOT_SECRET).",
-      );
-      return NextResponse.json({ ok: true });
-    }
-    const lockRes = await redisCommand(["SET", `node_trial:${chatId}`, "1", "NX", "EX", "2592000"]).catch(() => null);
-    if (lockRes !== "OK") {
-      await sendTelegramMessage(
-        chatId,
-        lang === "en"
-          ? "You already claimed a free trial key. Top-up packs ($5 / $15) are available via @peexthree."
-          : "Вы уже получили пробный ключ. Для пополнения ($5 / $15) напишите @peexthree.",
-      );
-      return NextResponse.json({ ok: true });
-    }
-    try {
-      const issueRes = await fetch("https://mcp.appseal.online/internal/bot/issue-key", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Node-Bot-Secret": botSecret,
-        },
-        body: JSON.stringify({ label: `TG ${chatId}`, amount_usd: 0.5 }),
-        signal: AbortSignal.timeout(10000),
-      });
-      const issued = (await issueRes.json()) as { ok?: boolean; rawKey?: string };
-      if (!issueRes.ok || !issued.ok || !issued.rawKey) {
-        await redisCommand(["DEL", `node_trial:${chatId}`]).catch(() => null);
-        await sendTelegramMessage(chatId, lang === "en" ? "Node is temporarily unreachable. Try again later." : "Нода временно недоступна. Попробуйте чуть позже.");
-        return NextResponse.json({ ok: true });
-      }
-      const cfg = JSON.stringify(
-        {
-          mcpServers: {
-            "appseal-node": {
-              type: "streamable-http",
-              url: "https://mcp.appseal.online/mcp",
-              headers: { Authorization: `Bearer ${issued.rawKey}` },
-            },
-          },
-        },
-        null,
-        2,
-      );
-      await sendTelegramMessage(
-        chatId,
-        `✅ <b>Appseal Node API Key ($0.50)</b>\n\n<code>${issued.rawKey}</code>\n\n<b>Cursor / Claude Desktop config:</b>\n<pre>${cfg}</pre>`,
-        undefined,
+        botNodeText(lang, "nodeTrialDup"),
+        botNodeKeyboard(lang, { trial: false }),
         "HTML",
       );
-    } catch {
-      await redisCommand(["DEL", `node_trial:${chatId}`]).catch(() => null);
-      await sendTelegramMessage(chatId, lang === "en" ? "Failed to contact Appseal Node." : "Не удалось связаться с Appseal Node.");
+      return NextResponse.json({ ok: true });
     }
+    const issued = await issueTrialNodeKey(chatId);
+    if (!issued.ok) {
+      // the claim is released so a retry after the node is back can win
+      if (fresh === "OK") await redisCommand(["DEL", trialKey]);
+      await sendTelegramMessage(chatId, botNodeText(lang, "nodeTrialFail"), undefined, "HTML");
+      return NextResponse.json({ ok: true });
+    }
+    await sendTelegramMessage(
+      chatId,
+      botNodeNewText(lang, issued.rawKey, 0.5, true),
+      botNodeKeyboard(lang, { trial: false }),
+      "HTML",
+    );
+    await sendTelegramMessage(chatId, botNodeGuideText(lang, issued.rawKey), undefined, "HTML");
     return NextResponse.json({ ok: true });
   }
 
   const state = await loadState(chatId);
-  const step = handleBotInput(state, raw, lang);
+  // the Node pack buttons open the same email-step dialog as /nodebuy5|15
+  const step = handleBotInput(
+    state,
+    callbackData === "node_buy5" ? "/nodebuy5" : callbackData === "node_buy15" ? "/nodebuy15" : raw,
+    lang,
+  );
 
   try {
+    if (step.intent.action === "node_section") {
+      typing(chatId);
+      await sendTelegramMessage(chatId, botNodeSection(step.lang), botNodeKeyboard(step.lang), "HTML");
+      return NextResponse.json({ ok: true });
+    }
+
+    if (step.intent.action === "node_keys") {
+      typing(chatId);
+      // null = the node (or its secret) is unreachable: an honest failure
+      // instead of an empty list
+      const keys = await listNodeKeys(chatId);
+      await sendTelegramMessage(
+        chatId,
+        keys ? botNodeKeysText(step.lang, keys) : botNodeText(step.lang, "nodeKeysFail"),
+        botNodeKeyboard(step.lang, { trial: false }),
+        "HTML",
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (step.intent.action === "create_node_purchase") {
+      typing(chatId);
+      const nonce = `tg-${randomUUID()}`;
+      const provider = step.intent.provider;
+      const nodePack = step.intent.nodePack;
+      const kind = nodePack === 15 ? "node15" : "node5";
+      try {
+        const url = await createPurchase(provider, "", step.intent.email, nonce, kind, chatId, undefined, step.lang);
+        const paidState: BotState = { ...step.state, provider, nonce };
+        await saveState(chatId, paidState);
+        await sendTelegramMessage(
+          chatId,
+          botNodePayText(step.lang, nodePack),
+          botInvoiceKeyboard(step.lang, provider, url, kind),
+          "HTML",
+        );
+        return NextResponse.json({ ok: true });
+      } catch (e) {
+        await saveState(chatId, { stage: "idle" });
+        const msg = e instanceof Error ? e.message : String(e);
+        // "unavailable via card" = no card offer for this pack yet: say what
+        // the buyer can do instead of quoting the raw API error
+        const text = /unavailable via card/i.test(msg)
+          ? botNodeText(step.lang, "nodeCardUnavailable")
+          : botPayFail(step.lang, msg, nodePack === 15 ? "nodebuy15" : "nodebuy5");
+        await sendTelegramMessage(chatId, text, botNodeKeyboard(step.lang, { trial: false }), "HTML");
+        return NextResponse.json({ ok: true });
+      }
+    }
     if (step.intent.action === "create_purchase") {
       typing(chatId);
       const nonce = `tg-${randomUUID()}`;
@@ -634,6 +682,10 @@ export async function POST(req: NextRequest) {
       await redisCommand(["DEL", `tg:redeem:${chatId}`]);
       await redisCommand(["DEL", LASTSCAN_KEY_PREFIX + chatId]);
       await redisCommand(["DEL", `tg:chatpass:${chatId}`]);
+      // Appseal Node: the once-per-chat trial marker goes with the rest, and
+      // the node drops the chat id from its key labels (the keys keep working)
+      await redisCommand(["DEL", `node_trial:${chatId}`]);
+      void detachNodeChat(chatId).catch(() => undefined);
       await redisCommand(["DEL", stateKey(chatId)]);
       await sendTelegramMessage(chatId, botDeleteDone(step.lang, dbOk), botScannerKeyboard(step.lang), "HTML");
       return NextResponse.json({ ok: true });
@@ -642,6 +694,25 @@ export async function POST(req: NextRequest) {
     if (step.intent.action === "check_status") {
       typing(chatId);
       const d = await checkStatus(state.nonce ?? "");
+      // Appseal Node pack: a settled payment settles against the node (a
+      // top-up of the current key or a fresh one) and the card is (re)sent
+      // right here - resend=true because the buyer asked to see it
+      if (d.status === "succeeded" && d.node && state.mode === "node") {
+        const result = await settleAndDeliverNodePack(
+          { paymentId: d.node.paymentId, chatId, amountUsd: d.node.pack === 15 ? 15 : 5, lang: step.lang },
+          { wait: true, resend: true },
+        );
+        if (result.state === "new" || result.state === "topup") {
+          return NextResponse.json({ ok: true });
+        }
+        await sendTelegramMessage(
+          chatId,
+          botNodeText(step.lang, result.state === "error" ? "nodeFail" : "nodePending"),
+          botNodeKeyboard(step.lang, { trial: false }),
+          "HTML",
+        );
+        return NextResponse.json({ ok: true });
+      }
       // a confirmed payment binds the chat to the pass (the "✅ Проверить
       // оплату" button and the /status command share this branch): personal
       // alerts, the weekly digest and the /token Pro lookup all key off it

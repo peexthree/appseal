@@ -22,6 +22,7 @@ import {
 } from "@/lib/watch";
 import { sendTelegramAlert, sendTelegramMessage } from "@/lib/telegram";
 import { botRenewKeyboard } from "@/lib/telegram-bot";
+import { retryParkedNodePacks } from "@/lib/node-keys";
 import type { ScanResult } from "@/lib/scanner/types";
 
 export const runtime = "nodejs";
@@ -331,6 +332,8 @@ export async function GET(req: NextRequest) {
   // early (empty / all-fresh / expired); both blocks swallow their errors
   const reminders = await remindExpiringPasses();
   const nudges = await nudgeStaleScans();
+  // Appseal Node packs parked while the node was offline: settle + deliver
+  const nodePacks = await retryParkedNodePacks();
   try {
     const free = await processFreeWatch(cfg, origin);
 
@@ -338,12 +341,12 @@ export async function GET(req: NextRequest) {
     const host = top?.[0] ?? "";
     const lastScanTs = Number(top?.[1] ?? 0);
     if (!host) {
-      return NextResponse.json({ skipped: true, reason: "watchlist-empty", reminders, nudges, ...free });
+      return NextResponse.json({ skipped: true, reason: "watchlist-empty", reminders, nudges, nodePacks, ...free });
     }
 
     const now = Date.now();
     if (now - lastScanTs < RESCAN_AFTER_S * 1000) {
-      return NextResponse.json({ skipped: true, reason: "all-fresh", host, reminders, nudges, ...free });
+      return NextResponse.json({ skipped: true, reason: "all-fresh", host, reminders, nudges, nodePacks, ...free });
     }
 
     // a lapsed pass leaves the watchlist (and loses its snapshot);
@@ -362,7 +365,7 @@ export async function GET(req: NextRequest) {
       }
       await redis(cfg, ["ZREM", WATCH_KEY, host]);
       await redis(cfg, ["DEL", LAST_KEY_PREFIX + host]);
-      return NextResponse.json({ skipped: true, reason: "pass-expired", host, farewell, reminders, nudges, ...free });
+      return NextResponse.json({ skipped: true, reason: "pass-expired", host, farewell, reminders, nudges, nodePacks, ...free });
     }
 
     const prevRaw = (await redis(cfg, ["GET", LAST_KEY_PREFIX + host])) as string | null;
@@ -378,7 +381,7 @@ export async function GET(req: NextRequest) {
     await redis(cfg, ["ZADD", WATCH_KEY, String(now), host]);
 
     if (!rec || rec.status !== "done") {
-      return NextResponse.json({ host, error: true, reminders, nudges, ...free });
+      return NextResponse.json({ host, error: true, reminders, nudges, nodePacks, ...free });
     }
 
     const results = rec.results ?? [];
@@ -418,6 +421,7 @@ export async function GET(req: NextRequest) {
       newChecksNotified,
       reminders,
       nudges,
+      nodePacks,
       ...free,
     });
   } catch (e) {

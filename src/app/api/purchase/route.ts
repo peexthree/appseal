@@ -19,7 +19,12 @@ import {
   setNonceFinal,
   setNonceMapping,
 } from "@/lib/passes";
-import { getClientIp, maskEmail, regionLine } from "@/lib/sec";
+import { getClientIp, maskEmail, regionLine, secretsMatch } from "@/lib/sec";
+import {
+  NODE_PACK_RUB,
+  nodeLang,
+  parseNodeMarker,
+} from "@/lib/node-keys";
 import { ledgerPurchase } from "@/lib/db/index";
 import { sendTelegramAlert } from "@/lib/telegram";
 import type { Lang } from "@/lib/scanner/types";
@@ -31,6 +36,10 @@ const PASS_PRICE_RUB = "490.00";
 const PACK_PRICE_RUB = "1490.00";
 // Pro Pass: 30 days of unlimited scans on one domain, one-time purchase
 const PRO_PRICE_RUB = "1490.00";
+// Appseal Node packs land $5 / $15 of API-key credit on the buyer's key
+// (prices in NODE_PACK_RUB); the USD path needs its own Lava offer per pack
+const LAVA_NODE5_OFFER = process.env.LAVA_NODE5_OFFER_ID ?? "";
+const LAVA_NODE15_OFFER = process.env.LAVA_NODE15_OFFER_ID ?? "";
 // the USD pack goes through a separate Lava offer (LAVA_PACK_OFFER_ID);
 // until it is configured the card path sells single passes only
 const PACK_PRICE_USD_OFFER = process.env.LAVA_PACK_OFFER_ID ?? "";
@@ -47,12 +56,34 @@ const PURCHASE_RATE_WINDOW_S = 3600;
 
 export async function POST(req: NextRequest) {
   try {
+    // body comes first: the rate-limit bucket needs the chat id (below)
+    const body = (await req.json()) as {
+      host?: string;
+      email?: string;
+      nonce?: string;
+      lang?: Lang;
+      provider?: string;
+      kind?: string;
+      chatId?: string;
+      plan?: string;
+    };
     // per-IP POST rate limit over the same Upstash REST mechanism as the pass
     // store: SET NX wins once per window and pins the TTL atomically, INCR
     // counts the rest (an expire can no longer be lost between two commands).
     // Redis absent/hiccuping -> the counter fails open, the purchase flow works.
+    // Bot-originated purchases share ONE server egress IP, so for calls that
+    // present the webhook secret the quota moves from per-IP to per-chat -
+    // otherwise the whole bot would share one 10-checkouts-per-hour bucket.
     const ip = getClientIp(req.headers);
-    const rlKey = `rl:purchase:${hashIp(ip)}`;
+    const botOriginated = secretsMatch(
+      (req.headers.get("x-appseal-bot") ?? "").trim(),
+      (process.env.TELEGRAM_WEBHOOK_SECRET ?? "").trim(),
+    );
+    const chatId = (body.chatId ?? "").trim();
+    const rlKey =
+      botOriginated && CHAT_RE.test(chatId)
+        ? `rl:purchase:${hashIp(ip)}:c${chatId}`
+        : `rl:purchase:${hashIp(ip)}`;
     const fresh = await redisCommand<string>([
       "SET", rlKey, "1", "EX", String(PURCHASE_RATE_WINDOW_S), "NX",
     ]);
@@ -64,23 +95,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "rate_limited" }, { status: 429 });
     }
 
-    const body = (await req.json()) as {
-      host?: string;
-      email?: string;
-      nonce?: string;
-      lang?: Lang;
-      provider?: string;
-      kind?: string;
-      chatId?: string;
-      plan?: string;
-    };
     const email = (body.email ?? "").trim();
     const nonce = (body.nonce ?? "").trim();
     // the bot sends plan: "pro" for the 30-day pass; "lpro" in kind is the
-    // same variant spelled the way the payment payload carries it
+    // same variant spelled the way the payment payload carries it; node5/
+    // node15 are the Appseal Node packs (prepaid key credit, no domain)
     const kind =
-      body.kind === "lpack" ? "lpack" : body.plan === "pro" || body.kind === "lpro" ? "lpro" : "lpass";
-    const chatId = (body.chatId ?? "").trim();
+      body.kind === "lpack"
+        ? "lpack"
+        : body.kind === "node5" || body.kind === "node15"
+          ? body.kind
+          : body.plan === "pro" || body.kind === "lpro"
+            ? "lpro"
+            : "lpass";
     // ru buyers pay in RUB via YooKassa; the EN storefront pays $6 in USD via
     // Lava.top (foreign Visa/MC) - provider is chosen by the client locale
     const provider = body.provider === "lava" ? "lava" : "yk";
@@ -88,14 +115,15 @@ export async function POST(req: NextRequest) {
     // (the bot flow passes chatId; web-only purchases carry none)
     const ledgerChatId = CHAT_RE.test(chatId) ? chatId : null;
 
-    // Agency Pack: no target domain yet - the 5 credits are redeemed later
-    const host = kind === "lpack"
+    // Agency Pack and Node packs: no target domain - the pack settles after
+    // the payment (pack credits / key top-up)
+    const host = kind === "lpack" || kind === "node5" || kind === "node15"
       ? ""
       : (body.host ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "").replace(/^www\./i, "");
     if (kind === "lpass" && !HOST_RE.test(host)) {
       return NextResponse.json({ error: "invalid host" }, { status: 400 });
     }
-    if (kind === "lpack" && chatId && !CHAT_RE.test(chatId)) {
+    if ((kind === "lpack" || kind === "node5" || kind === "node15") && chatId && !CHAT_RE.test(chatId)) {
       return NextResponse.json({ error: "invalid chat" }, { status: 400 });
     }
     // 422-FZ art.14: the self-employed receipt must reach the buyer - the email
@@ -111,9 +139,11 @@ export async function POST(req: NextRequest) {
     // function alive until the Bot API call resolves - a bare void promise can
     // be frozen mid-flight when the response returns first.
     const kindLabel =
-      kind === "lpack" ? "Agency Pack (5 кредитов)" :
-      kind === "lpro"  ? `Pro Pass 30д — ${host}` :
-                         `Launch Pass 7д — ${host}`;
+      kind === "lpack"      ? "Agency Pack (5 кредитов)" :
+      kind === "node5"      ? "Appseal Node пак $5" :
+      kind === "node15"     ? "Appseal Node пак $15" :
+      kind === "lpro"       ? `Pro Pass 30д — ${host}` :
+                              `Launch Pass 7д — ${host}`;
     const providerLabel = provider === "lava" ? "Lava (USD)" : "ЮКасса (RUB)";
     after(() =>
       sendTelegramAlert(
@@ -134,6 +164,27 @@ export async function POST(req: NextRequest) {
       const lava = lavaConfig();
       if (!lava) {
         return NextResponse.json({ error: "global payments unavailable" }, { status: 503 });
+      }
+      if (kind === "node5" || kind === "node15") {
+        // the pack offer must exist per size; the marker carries kind, the
+        // destination chat and the delivery language
+        const offerId = kind === "node15" ? LAVA_NODE15_OFFER : LAVA_NODE5_OFFER;
+        if (!offerId) {
+          return NextResponse.json({ error: "node pack unavailable via card" }, { status: 503 });
+        }
+        const invoice = await createLavaInvoice(lava, { email, nonce, offerId });
+        await setNonceMapping(nonce, `lava:${invoice.invoiceId}`);
+        await setLavaInvoiceHost(invoice.invoiceId, `${kind}:${chatId}:${nodeLang(body.lang)}`);
+        void ledgerPurchase({
+          paymentId: invoice.invoiceId,
+          provider: "lava",
+          plan: kind,
+          amount: null,
+          currency: "USD",
+          chatId: ledgerChatId,
+          status: "pending",
+        });
+        return NextResponse.json({ confirmationUrl: invoice.url });
       }
       if (kind === "lpack") {
         if (!PACK_PRICE_USD_OFFER) {
@@ -197,17 +248,31 @@ export async function POST(req: NextRequest) {
     if (!cfg) {
       return NextResponse.json({ error: "payments unavailable" }, { status: 503 });
     }
-    const amountRub = kind === "lpack" ? PACK_PRICE_RUB : kind === "lpro" ? PRO_PRICE_RUB : PASS_PRICE_RUB;
+    const amountRub =
+      kind === "lpack" ? PACK_PRICE_RUB
+      : kind === "lpro" ? PRO_PRICE_RUB
+      : kind === "node5" ? NODE_PACK_RUB[5]
+      : kind === "node15" ? NODE_PACK_RUB[15]
+      : PASS_PRICE_RUB;
     const payment = await createPayment({
       amountRub,
       description:
-        kind === "lpack"
-          ? "AppSeal Agency Pack - 5 пропусков по 7 дней"
-          : kind === "lpro"
-            ? `AppSeal Pro Pass - 30 дней безлимитных проверок ${host}`
-            : `AppSeal Launch Pass - неделя безлимитных проверок ${host}`,
+        kind === "lpack" ? "AppSeal Agency Pack - 5 пропусков по 7 дней"
+        : kind === "node5" ? "AppSeal Node - пополнение ключа MCP на $5"
+        : kind === "node15" ? "AppSeal Node - пополнение ключа MCP на $15"
+        : kind === "lpro"
+          ? `AppSeal Pro Pass - 30 дней безлимитных проверок ${host}`
+          : `AppSeal Launch Pass - неделя безлимитных проверок ${host}`,
       returnUrl: `${SITE_ORIGIN}/?paid=${encodeURIComponent(nonce)}`,
-      metadata: kind === "lpack" ? { kind: "lpack", nonce, chatId } : { kind, host, nonce },
+      // Node packs carry the chat + delivery language so the webhook can top
+      // the buyer's key up and message them without a second lookup
+      metadata: {
+        kind,
+        nonce,
+        ...(host ? { host } : {}),
+        ...(chatId && (kind === "lpack" || kind === "node5" || kind === "node15") ? { chatId } : {}),
+        ...(kind === "node5" || kind === "node15" ? { lang: nodeLang(body.lang) } : {}),
+      },
       receiptEmail: email,
     });
     const url = payment.confirmation?.confirmation_url;
@@ -275,6 +340,18 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ status: invoice.status });
     }
     const host = (await getLavaInvoiceHost(invoiceId)) ?? "";
+    // Appseal Node pack invoice: "node5:<chatId>[:<lang>]" marker -> the
+    // settlement info rides to the caller (bot check_status or webhook does
+    // the actual key work, idempotent by payment id)
+    const nodeMarker = parseNodeMarker(host);
+    if (nodeMarker) {
+      const result = {
+        status: "succeeded" as const,
+        node: { pack: nodeMarker.pack, paymentId: invoiceId },
+      };
+      await setNonceFinal(nonce, result);
+      return NextResponse.json(result);
+    }
     // Agency Pack invoice: the marker rides in the host field ("pack:<chatId>")
     if (host.startsWith("pack")) {
       const granted = await ensurePackGranted(invoiceId);
@@ -314,6 +391,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ status: payment.status });
   }
   const meta = payment.metadata ?? {};
+  // Appseal Node pack: hand the settlement info back - the caller (bot
+  // check_status, or the payment webhook) tops the buyer's key up
+  if (meta.kind === "node5" || meta.kind === "node15") {
+    const result = {
+      status: "succeeded" as const,
+      node: { pack: meta.kind === "node15" ? 15 : 5, paymentId: payment.id },
+    };
+    await setNonceFinal(nonce, result);
+    return NextResponse.json(result);
+  }
   // Agency Pack: grant the credits instead of activating a host pass
   if (meta.kind === "lpack") {
     const granted = await ensurePackGranted(payment.id);

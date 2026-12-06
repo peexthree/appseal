@@ -92,10 +92,15 @@ export interface BotState {
   provider?: BotProvider;
   host?: string;
   nonce?: string;
-  /** "pack" - the email step belongs to the Agency Pack (no host involved) */
-  mode?: "single" | "pack";
+  /** "pack" - the email step belongs to the Agency Pack (no host involved);
+   *  "node" - to an Appseal Node pack ($5 / $15 of key credit) */
+  mode?: "single" | "pack" | "node";
   /** chosen tariff for single purchases; dialogs without it sell Launch */
   plan?: BotPlan;
+  /** Appseal Node pack size when the email step belongs to a Node key pack
+   *  ($5 / $15) - the delivery after payment is a fresh asn_live_ key, not a
+   *  domain pass, so the webhook and the check_status branch branch on it */
+  nodePack?: 5 | 15;
   /** one-click renewal: unspent days of the previous pass, parked at the
    *  renew:<host> callback and stacked onto the fresh pass in the webhook's
    *  check_status branch (burnt there after a successful extendHostPass, so
@@ -111,6 +116,13 @@ export type BotIntent =
   | { action: "reply" }
   | { action: "create_purchase"; provider: BotProvider; host: string; email: string; plan: BotPlan }
   | { action: "create_pack_purchase"; provider: BotProvider; email: string }
+  /** Appseal Node pack ($5/$15): same invoice chain, the payment webhook
+   *  delivers a fresh prepaid MCP key instead of a domain pass */
+  | { action: "create_node_purchase"; provider: BotProvider; email: string; nodePack: 5 | 15 }
+  /** /nodekey: the route renders the Appseal Node section with its keyboard */
+  | { action: "node_section" }
+  /** "Мои ключи": the route lists this chat's Node keys with balances */
+  | { action: "node_keys" }
   | { action: "redeem"; host: string }
   | { action: "watch"; host: string }
   | { action: "unwatch" }
@@ -235,6 +247,48 @@ interface LangPack {
   btnCheckPay: string;
   btnReport: string;
   scanCta: string;
+  /** Appseal Node (/nodekey): the section explainer, pack steps, delivery
+   *  cards and the key list - all Telegram HTML, built by the pure helpers
+   *  at the bottom of this file. The machine itself only routes the
+   *  /start node_key|node_pack* deep links and the pack email step. */
+  nodeSection: string;
+  nodeEmailStep: (usd: number) => string;
+  nodePayText: (usd: number) => string;
+  nodePending: string;
+  nodeFail: string;
+  nodeTrialDup: string;
+  nodeTrialFail: string;
+  /** the provider cannot sell Node packs to this buyer (no card offer) */
+  nodeCardUnavailable: string;
+  nodeNewTitle: (usd: string) => string;
+  nodeNewTrialTitle: string;
+  nodeNewConfigHint: string;
+  nodeNewNext: string;
+  nodeGuideTitle: string;
+  nodeGuideCursor: string;
+  nodeGuideClaudeCode: string;
+  nodeGuideWindsurf: string;
+  nodeGuideClaudeDesktop: string;
+  nodeGuideBilling: string;
+  nodeSupport: string;
+  nodeTopupTitle: (usd: string) => string;
+  nodeTopupKeyLine: (prefix: string) => string;
+  nodeTopupBalance: (usd: string) => string;
+  nodeTopupNote: string;
+  nodeKeysEmpty: string;
+  nodeKeysFail: string;
+  nodeKeysHeader: string;
+  nodeKeysHint: string;
+  nodeKeySpent: (usd: string) => string;
+  nodeKeyOff: string;
+  btnNodeTrial: string;
+  btnNodePack5: string;
+  btnNodePack15: string;
+  btnNodeKeys: string;
+  btnNodePay5: string;
+  btnNodePay15: string;
+  btnNodeSite: string;
+  btnNode: string;
 }
 
 const RU: LangPack = {
@@ -245,6 +299,8 @@ const RU: LangPack = {
     "/buy_ru - ЮKassa: Launch 7 дней - 490 ₽, Pro 30 дней - 1 490 ₽\n" +
     "/buy_en - зарубежной картой: $6 / $19\n" +
     "/buy5 - Agency Pack: 5 пропусков за 1 490 ₽ (выгоднее на 39%)\n\n" +
+    "<b>🪟 Windows MCP (Appseal Node)</b> - 15 инструментов Windows для ИИ-агентов:\n" +
+    "/nodekey - пробный ключ бесплатно, паки $5 / $15\n\n" +
     "<b>Бесплатно:</b>\n" +
     "/scan myapp.com - свежий класс домена из реестра\n" +
     "/watch myapp.com - следить за доменом, алерт при изменении\n" +
@@ -257,6 +313,7 @@ const RU: LangPack = {
     "🔐 <b>Что делает AppSeal:</b> проверяет живое приложение на утечки секретов, открытые базы, дырявые админки и заголовки безопасности. Класс A+-E и бейдж доверия на сайт за минуту.\n\n" +
     "<b>Пропуск</b> = безлимитные сканы одного домена: Launch Pass - 7 дней, Pro Pass - 30 дней. Разовые платежи, без автосписаний.\n\n" +
     "Начать: /buy_ru (ЮKassa) или /buy_en (карта). Всё остальное - в <a href=\"https://appseal.online\">сканере</a>: /scan myapp.com покажет класс прямо в чате.\n\n" +
+    "🪟 Нужен Windows-MCP для Cursor/Claude (Office COM, WebGL, NVENC)? /nodekey - пробный ключ бесплатно, паки $5/$15.\n\n" +
     "Pro Pass (30 дней) включает /token - API-токен для встраивания: заголовок Authorization: Bearer к /api/scan снимает дневной лимит.\n\nПриглашай друзей: /ref - друг покупает любой пасс, оба получаете +7 дней.\n\nУдаление своих данных из сервиса: /delete.",
   unknown: "Не понял сообщение. Команды: /start - меню, /scan myapp.com - проверка домена, /buy_ru - купить.",
   step1: "Шаг 1/2. Пришли домен, для которого нужен пропуск (например <code>myapp.vercel.app</code>).",
@@ -326,6 +383,79 @@ const RU: LangPack = {
   btnCheckPay: "✅ Проверить оплату",
   btnReport: "📋 Полный отчёт",
   scanCta: "Прогнать свежий скан: appseal.online",
+  nodeSection:
+    "🪟 <b>Appseal Node - нативный Windows MCP</b>\n\n" +
+    "15 инструментов на настоящей Windows - для Cursor, Claude Code, Windsurf и любого MCP-клиента:\n" +
+    "• Excel, Word, PowerPoint через настоящий Office: пересчёт формул, конвертация в PDF, заполнение шаблонов\n" +
+    "• Браузер с Direct3D WebGL, замером FPS и скриншотами - не падает на 3D и антибот-проверках\n" +
+    "• NVIDIA NVENC: нарезка видео, субтитры, транскрибация faster-whisper, OCR\n" +
+    "• Ещё 10 утилит: PDF из HTML, таблицы, коллажи, Core Web Vitals, сравнение сайтов\n\n" +
+    "<b>Как пользоваться</b>\n" +
+    "1. Получи ключ - это предоплаченный баланс\n" +
+    "2. Вставь готовый конфиг (пришлю вместе с ключом) в Cursor, Windsurf или Claude Code\n" +
+    "3. Агент вызывает инструменты, деньги списываются только за успешный вызов: от $0.01, по цене инструмента\n\n" +
+    "<b>Цены</b>\n" +
+    "🔑 Пробный ключ - <b>$0.50 бесплатно</b> (~15-30 вызовов)\n" +
+    "💰 Пак $5 (~150 вызовов) - 490 ₽ картой РФ или $5\n" +
+    "💎 Пак $15 (~500 вызовов) - 1 490 ₽ или $15\n\n" +
+    "Пак добавляет деньги на твой действующий ключ - конфиг менять не нужно. Если ключа ещё нет, пришлю новый.\n\n" +
+    "Все 15 инструментов с ценами: appseal.online/node",
+  nodeEmailStep: (usd) =>
+    `💰 <b>Пак Appseal Node на $${usd}</b>\n\n` +
+    "Единственный шаг: пришли email для чека - он уходит напрямую в платёжную систему и у нас не хранится.\n\n" +
+    "После оплаты деньги зачислятся на твой ключ автоматически (пара минут) - или нажми «✅ Проверить оплату».",
+  nodePayText: (usd) =>
+    `Счёт на $${usd} создан. После оплаты ключ пополнится автоматически (пара минут) - или нажми «✅ Проверить оплату».`,
+  nodePending:
+    "Оплата получена ✓ Ключ оформляется - сообщение придёт в течение минуты. Если не пришло, нажми /status ещё раз.",
+  nodeFail:
+    "✅ Оплата получена, но нода сейчас офлайн. Ключ выдам автоматически, как только она вернётся (обычно до 30 минут). Если через час ключа нет - напиши @peexthree.",
+  nodeTrialDup: "Пробный ключ для этого чата уже выдавался 🙂 Дальше - паки кнопками ниже: $5 или $15.",
+  nodeTrialFail: "Не удалось создать пробный ключ - нода сейчас недоступна. Попробуй через пару минут или напиши @peexthree.",
+  nodeCardUnavailable:
+    "Оплата зарубежной картой для паков Node пока не настроена. Варианты: оплатить 490 ₽ / 1 490 ₽ картой РФ (кнопки ниже) или написать @peexthree.",
+  nodeNewTitle: (usd) => `✅ <b>Ключ Appseal Node готов</b> - на счету ${usd}`,
+  nodeNewTrialTitle: "✅ <b>Пробный ключ Appseal Node</b> - $0.50 на счету, бесплатно (~15-30 вызовов)",
+  nodeNewConfigHint:
+    "Конфиг для Cursor: Settings → MCP → Add new global MCP server - откроется файл ~/.cursor/mcp.json, вставь туда:",
+  nodeNewNext:
+    "1. Вставь конфиг - у агента появятся 15 инструментов Windows\n" +
+    "2. Скажи агенту, например: «через appseal-node сделай скриншот example.com и сохрани в PDF»\n" +
+    "3. Остаток и пополнение: /nodekey\n\n" +
+    "Подключение Windsurf, Claude Code и Claude Desktop - в следующем сообщении.",
+  nodeGuideTitle: "📖 <b>Appseal Node - другие клиенты</b>",
+  nodeGuideCursor:
+    "<b>Cursor</b>: конфиг из прошлого сообщения идёт в файл ~/.cursor/mcp.json (Settings → MCP → Add new global MCP server).",
+  nodeGuideClaudeCode:
+    "<b>Claude Code</b> (терминал, ключ уже вставлен):",
+  nodeGuideWindsurf:
+    "<b>Windsurf</b>: Ctrl+Shift+P → «Windsurf: Open MCP config file», добавь блок внутрь mcpServers:",
+  nodeGuideClaudeDesktop:
+    "<b>Claude Desktop</b> (Windows, нужен Node.js): файл %APPDATA%\\Claude\\claude_desktop_config.json - удалённые серверы подключаются через мост mcp-remote:",
+  nodeGuideBilling:
+    "<b>Как списываются деньги</b>\n" +
+    "Только за успешный вызов инструмента: $0.01-$0.05 за вызов плюс доплата за страницы и действия. Неуспешный вызов не тарифицируется. " +
+    "Когда баланс кончится, агент получит ошибку 402 - пополни через /nodekey.",
+  nodeSupport: "Вопросы: @peexthree",
+  nodeTopupTitle: (usd) => `✅ <b>Баланс ключа пополнен</b> на ${usd}`,
+  nodeTopupKeyLine: (prefix) => `Ключ: <code>${prefix}</code>`,
+  nodeTopupBalance: (usd) => `Остаток: <b>${usd}</b>`,
+  nodeTopupNote:
+    "Конфиг в Cursor менять не нужно - тот же ключ продолжает работать.\nОстаток и пополнение: /nodekey",
+  nodeKeysEmpty: "Ключей для этого чата пока нет. Получи пробный бесплатно - кнопка ниже.",
+  nodeKeysFail: "Не удалось получить ключи с ноды - она сейчас офлайн или недоступна. Попробуй через пару минут.",
+  nodeKeysHeader: "📊 <b>Твои ключи Appseal Node</b> (остаток на счету):",
+  nodeKeysHint: "Пак добавляет деньги на действующий ключ (самый новый активный). Вопросы: @peexthree",
+  nodeKeySpent: (usd) => `потрачено $${usd}`,
+  nodeKeyOff: "выключен",
+  btnNodeTrial: "🔑 Пробный ключ - $0.50 бесплатно",
+  btnNodePack5: "💰 Пак $5 (~150 вызовов)",
+  btnNodePack15: "💎 Пак $15 (~500 вызовов)",
+  btnNodeKeys: "📊 Мои ключи и баланс",
+  btnNodePay5: "💳 Оплатить 490 ₽ (ЮKassa)",
+  btnNodePay15: "💳 Оплатить 1 490 ₽ (ЮKassa)",
+  btnNodeSite: "🌐 Все 15 инструментов и цены",
+  btnNode: "🪟 Windows MCP - ключи для агентов",
 };
 
 const EN: LangPack = {
@@ -336,6 +466,8 @@ const EN: LangPack = {
     "/buy_ru - YooKassa (RF cards): Launch 7 days - 490 RUB, Pro 30 days - 1 490 RUB\n" +
     "/buy_en - international card: $6 / $19\n" +
     "/buy5 - Agency Pack: 5 passes for $19 (37% cheaper)\n\n" +
+    "<b>🪟 Windows MCP (Appseal Node)</b> - 15 Windows tools for AI agents:\n" +
+    "/nodekey - free trial key, packs $5 / $15\n\n" +
     "<b>Free:</b>\n" +
     "/scan myapp.com - the freshest grade of a domain from the registry\n" +
     "/watch myapp.com - follow a domain, alert on any change\n" +
@@ -348,6 +480,7 @@ const EN: LangPack = {
     "🔐 <b>What AppSeal does:</b> scans a live app for leaked secrets, open databases, exposed admin panels and security headers. An A+-E grade and a trust badge for your site in a minute.\n\n" +
     "<b>A pass</b> = unlimited scans of one domain: Launch Pass - 7 days, Pro Pass - 30 days. One-time payments, no auto-renewals.\n\n" +
     "Start: /buy_ru (YooKassa) or /buy_en (card). Everything else lives in the <a href=\"https://appseal.online\">scanner</a>: /scan myapp.com shows the grade right in the chat.\n\n" +
+    "🪟 Need a Windows MCP for Cursor/Claude (Office COM, WebGL, NVENC)? /nodekey - free trial key, packs $5/$15.\n\n" +
     "The Pro Pass (30 days) unlocks /token - an API token for embedding: an Authorization: Bearer header on /api/scan lifts the daily limit.\n\nInvite friends: /ref - your friend buys any pass, you both get +7 days.\n\nRemoving your data from the service: /delete.",
   unknown: "Not sure what you mean. Commands: /start - menu, /scan myapp.com - check a domain, /buy_ru - buy a pass.",
   step1: "Step 1/2. Send the domain for the pass (e.g. <code>myapp.vercel.app</code>).",
@@ -417,6 +550,81 @@ const EN: LangPack = {
   btnCheckPay: "✅ Check payment",
   btnReport: "📋 Full report",
   scanCta: "Run a fresh scan: appseal.online",
+  nodeSection:
+    "🪟 <b>Appseal Node - Native Windows MCP</b>\n\n" +
+    "15 tools on a real Windows machine - for Cursor, Claude Code, Windsurf, and any MCP client:\n" +
+    "• Excel, Word, PowerPoint via genuine Office: formula recalculation, PDF conversion, template fill\n" +
+    "• Browser with Direct3D WebGL, FPS telemetry, and screenshots - survives 3D scenes and antibot checks\n" +
+    "• NVIDIA NVENC: video trimming, subtitles, faster-whisper transcription, OCR\n" +
+    "• 10 more utilities: PDF from HTML, tables, collages, Core Web Vitals, site visual diff\n\n" +
+    "<b>How it works</b>\n" +
+    "1. Get a key - it is a prepaid balance\n" +
+    "2. Paste the ready config (sent with the key) into Cursor, Windsurf, or Claude Code\n" +
+    "3. Your agent calls the tools; only successful calls are charged - from $0.01, at the tool's price\n\n" +
+    "<b>Pricing</b>\n" +
+    "🔑 Trial key - <b>$0.50 free</b> (~15-30 calls)\n" +
+    "💰 $5 pack (~150 calls) - $5 by card\n" +
+    "💎 $15 pack (~500 calls) - $15 by card\n\n" +
+    "A pack adds credit to your current key - no config change needed. No key yet? I will issue a new one.\n\n" +
+    "All 15 tools with prices: appseal.online/node",
+  nodeEmailStep: (usd) =>
+    `💰 <b>Appseal Node pack - $${usd}</b>\n\n` +
+    "One step: send your email for the receipt - it goes straight to the payment provider and is never stored on our side.\n\n" +
+    `After the payment the credit lands on your key automatically (a couple of minutes) - or tap "✅ Check payment".`,
+  nodePayText: (usd) =>
+    `The $${usd} invoice is created. The key is topped up automatically after the payment (a couple of minutes) - or tap "✅ Check payment".`,
+  nodePending:
+    "Payment received ✓ The key is being issued - the message arrives within a minute. If it did not, tap /status again.",
+  nodeFail:
+    "✅ Payment received, but the node is offline right now. The key will be issued automatically as soon as it is back (usually within 30 minutes). If there is still no key after an hour - ping @peexthree.",
+  nodeTrialDup: "The trial key for this chat was already claimed 🙂 Next - the packs below: $5 or $15.",
+  nodeTrialFail:
+    "Could not create the trial key - the node is unreachable right now. Try again in a couple of minutes or ping @peexthree.",
+  nodeCardUnavailable:
+    "Card payment for Node packs is not set up for your region yet. Ping @peexthree and we will sort out an invoice.",
+  nodeNewTitle: (usd) => `✅ <b>Your Appseal Node key is ready</b> - ${usd} on the balance`,
+  nodeNewTrialTitle: "✅ <b>Appseal Node trial key</b> - $0.50 on the balance, free (~15-30 calls)",
+  nodeNewConfigHint:
+    "Config for Cursor: Settings → MCP → Add new global MCP server - it opens ~/.cursor/mcp.json, paste this there:",
+  nodeNewNext:
+    "1. Paste the config - your agent gets 15 Windows tools\n" +
+    "2. Tell the agent something like: \"use appseal-node to screenshot example.com and save it as a PDF\"\n" +
+    "3. Balance and top-up: /nodekey\n\n" +
+    "Windsurf, Claude Code, and Claude Desktop setup - in the next message.",
+  nodeGuideTitle: "📖 <b>Appseal Node - other clients</b>",
+  nodeGuideCursor:
+    "<b>Cursor</b>: the config from the previous message goes into ~/.cursor/mcp.json (Settings → MCP → Add new global MCP server).",
+  nodeGuideClaudeCode: "<b>Claude Code</b> (terminal, key already in place):",
+  nodeGuideWindsurf:
+    "<b>Windsurf</b>: Ctrl+Shift+P → \"Windsurf: Open MCP config file\", add this block inside mcpServers:",
+  nodeGuideClaudeDesktop:
+    "<b>Claude Desktop</b> (Windows, needs Node.js): file %APPDATA%\\Claude\\claude_desktop_config.json - remote servers connect through the mcp-remote bridge:",
+  nodeGuideBilling:
+    "<b>How you are charged</b>\n" +
+    "Only for a successful tool call: $0.01-$0.05 per call plus extra for pages and actions. A failed call is never charged. " +
+    "When the balance runs out the agent gets a 402 error - top up via /nodekey.",
+  nodeSupport: "Questions: @peexthree",
+  nodeTopupTitle: (usd) => `✅ <b>Key balance topped up</b> by ${usd}`,
+  nodeTopupKeyLine: (prefix) => `Key: <code>${prefix}</code>`,
+  nodeTopupBalance: (usd) => `Balance: <b>${usd}</b>`,
+  nodeTopupNote:
+    "No config change in Cursor - the same key keeps working.\nBalance and top-up: /nodekey",
+  nodeKeysEmpty: "No keys for this chat yet. Claim the free trial - button below.",
+  nodeKeysFail:
+    "Could not fetch the keys - the node is offline or unreachable right now. Try again in a couple of minutes.",
+  nodeKeysHeader: "📊 <b>Your Appseal Node keys</b> (remaining credit):",
+  nodeKeysHint:
+    "A pack adds credit to your current key (the newest active one). Questions: @peexthree",
+  nodeKeySpent: (usd) => `$${usd} spent`,
+  nodeKeyOff: "disabled",
+  btnNodeTrial: "🔑 Trial key - $0.50 free",
+  btnNodePack5: "💰 $5 pack (~150 calls)",
+  btnNodePack15: "💎 $15 pack (~500 calls)",
+  btnNodeKeys: "📊 My keys & balance",
+  btnNodePay5: "💳 Pay $5 (intl card)",
+  btnNodePay15: "💳 Pay $15 (intl card)",
+  btnNodeSite: "🌐 All 15 tools and prices",
+  btnNode: "🪟 Windows MCP keys for agents",
 };
 
 const PACKS: Record<BotLang, LangPack> = { ru: RU, en: EN };
@@ -452,6 +660,17 @@ export function renewCarryDays(until?: string, now: number = Date.now()): number
   const t = until ? Date.parse(until) : NaN;
   if (Number.isNaN(t)) return 0;
   return Math.max(0, Math.ceil((t - now) / 86_400_000));
+}
+
+/** Pack dialog opener shared by the site deep link and the inline buttons:
+ *  straight to the email step, the provider follows the language. */
+function nodePackStart(lang: BotLang, amount: 5 | 15): BotStep {
+  return {
+    state: { stage: "await_email", provider: lang === "en" ? "lava" : "yk", mode: "node", nodePack: amount },
+    intent: { action: "reply" },
+    reply: PACKS[lang].nodeEmailStep(amount),
+    lang,
+  };
 }
 
 export function handleBotInput(state: BotState, raw: string, lang: BotLang = "ru"): BotStep {
@@ -491,6 +710,15 @@ export function handleBotInput(state: BotState, raw: string, lang: BotLang = "ru
             reply: deepPack.packStep2,
             lang: deepLang,
           };
+        }
+        // Appseal Node pack deep link from appseal.online/node: "node_pack5" /
+        // "node_pack15", optionally prefixed ru-/en- by the site language (the
+        // prefix pins both the language and the provider). No domain involved:
+        // the payoff is prepaid key credit delivered into this chat
+        const nodePackLink = param.match(/^(?:(ru|en)-)?node_pack(5|15)$/i);
+        if (nodePackLink) {
+          const deepLang: BotLang = nodePackLink[1] ? (nodePackLink[1].toLowerCase() === "en" ? "en" : "ru") : lang;
+          return nodePackStart(deepLang, nodePackLink[2] === "15" ? 15 : 5);
         }
         const proLink = param.match(/^(ru|en)-pro$/i);
         if (proLink) {
@@ -602,6 +830,17 @@ export function handleBotInput(state: BotState, raw: string, lang: BotLang = "ru
           reply: pack.packStep2,
           lang,
         };
+      case "/nodekey":
+      case "/node":
+        // the section card and its keyboard are rendered by the route (it
+        // needs the typing indicator); an open dialog stays untouched
+        return { state, intent: { action: "node_section" }, reply: "", lang };
+      case "/nodebuy5":
+        return nodePackStart(lang, 5);
+      case "/nodebuy15":
+        return nodePackStart(lang, 15);
+      case "/nodekeys":
+        return { state, intent: { action: "node_keys" }, reply: "", lang };
       case "/scan": {
         if (arg) {
           const host = normalizeHost(arg);
@@ -765,6 +1004,21 @@ export function handleBotInput(state: BotState, raw: string, lang: BotLang = "ru
     if (!EMAIL_RE.test(text)) {
       return { state, intent: { action: "reply" }, reply: pack.emailBad, lang };
     }
+    if (state.mode === "node") {
+      // Appseal Node pack: the email only lives in the intent (same rule as
+      // the Agency Pack); the pack size rides the dialog state
+      return {
+        state: { ...state, stage: "paid_pending" },
+        intent: {
+          action: "create_node_purchase",
+          provider: state.provider ?? "yk",
+          email: text,
+          nodePack: state.nodePack === 15 ? 15 : 5,
+        },
+        reply: "",
+        lang,
+      };
+    }
     if (state.mode === "pack") {
       return {
         // the email must not persist in the Redis state - it only lives in the
@@ -853,6 +1107,7 @@ export function botIdleKeyboard(lang: BotLang): object {
         { text: p.btnWatch, callback_data: "watch" },
         { text: p.btnMyScans, callback_data: "myscans" },
       ],
+      [{ text: p.btnNode, callback_data: "nodekey" }],
     ],
   };
 }
@@ -866,6 +1121,7 @@ export function botScannerKeyboard(lang: BotLang): object {
         { text: p.btnMyScans, callback_data: "myscans" },
         { text: p.btnWatch, callback_data: "watch" },
       ],
+      [{ text: p.btnNode, callback_data: "nodekey" }],
     ],
   };
 }
@@ -891,11 +1147,17 @@ export function botInvoiceKeyboard(
   lang: BotLang,
   provider: BotProvider,
   url: string,
-  kind: BotPlan | "pack" = "launch",
+  kind: BotPlan | "pack" | "node5" | "node15" = "launch",
 ): object {
   const p = PACKS[lang];
   const payLabel =
-    kind === "pack" ? botPackPayBtn(lang, provider) : botPayBtn(lang, provider, kind);
+    kind === "pack"
+      ? botPackPayBtn(lang, provider)
+      : kind === "node5"
+        ? (provider === "lava" ? EN : RU).btnNodePay5
+        : kind === "node15"
+          ? (provider === "lava" ? EN : RU).btnNodePay15
+          : botPayBtn(lang, provider, kind);
   return {
     inline_keyboard: [[{ text: payLabel, url }], [{ text: p.btnCheckPay, callback_data: "status" }]],
   };
@@ -1127,4 +1389,134 @@ export function botTokenNoPro(lang: BotLang): string {
 /** Minting failed (Redis + the durable mirror both unavailable). */
 export function botTokenFail(lang: BotLang): string {
   return PACKS[lang].tokenFail;
+}
+
+/* ------------------------- Appseal Node texts -------------------------- */
+
+export const NODE_MCP_URL = "https://mcp.appseal.online/mcp";
+
+type NodeTextKey =
+  | "nodePending"
+  | "nodeFail"
+  | "nodeTrialDup"
+  | "nodeTrialFail"
+  | "nodeCardUnavailable"
+  | "nodeKeysFail";
+
+export function botNodeText(lang: BotLang, key: NodeTextKey): string {
+  return PACKS[lang][key];
+}
+
+export function botNodeSection(lang: BotLang): string {
+  return PACKS[lang].nodeSection;
+}
+
+export function botNodePayText(lang: BotLang, usd: number): string {
+  return PACKS[lang].nodePayText(usd);
+}
+
+/** Ready-to-paste config for Cursor and every client reading the standard
+ *  mcpServers shape. The key is hex-only, so it needs no HTML escaping. */
+export function nodeConfigJson(rawKey: string): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        "appseal-node": {
+          type: "streamable-http",
+          url: NODE_MCP_URL,
+          headers: { Authorization: `Bearer ${rawKey}` },
+        },
+      },
+    },
+    null,
+    2,
+  );
+}
+
+function usdText(n: number): string {
+  return `$${n.toFixed(2)}`;
+}
+
+/** Card 1 of a key delivery: the key, the Cursor config, the first steps. */
+export function botNodeNewText(lang: BotLang, rawKey: string, usd: number, trial = false): string {
+  const p = PACKS[lang];
+  const title = trial ? p.nodeNewTrialTitle : p.nodeNewTitle(usdText(usd));
+  return (
+    `${title}\n\n<code>${rawKey}</code>\n\n${p.nodeNewConfigHint}\n` +
+    `<pre><code class="language-json">${nodeConfigJson(rawKey)}</code></pre>\n\n${p.nodeNewNext}`
+  );
+}
+
+/** Card 2: Windsurf, Claude Code, Claude Desktop setups and the billing rules.
+ *  Claude Desktop cannot read remote servers from its config file, hence the
+ *  mcp-remote bridge; the header value rides an env var because the Windows
+ *  client does not escape spaces inside args. */
+export function botNodeGuideText(lang: BotLang, rawKey: string): string {
+  const p = PACKS[lang];
+  const claudeCode = `claude mcp add --transport http appseal-node ${NODE_MCP_URL} --header "Authorization: Bearer ${rawKey}"`;
+  const windsurf = JSON.stringify({
+    "appseal-node": { serverUrl: NODE_MCP_URL, headers: { Authorization: `Bearer ${rawKey}` } },
+  });
+  const bridge = JSON.stringify({
+    mcpServers: {
+      "appseal-node": {
+        command: "cmd",
+        args: ["/c", "npx", "-y", "mcp-remote", NODE_MCP_URL, "--header", "Authorization:${APPSEAL_NODE_KEY}"],
+        env: { APPSEAL_NODE_KEY: `Bearer ${rawKey}` },
+      },
+    },
+  });
+  return (
+    `${p.nodeGuideTitle}\n\n${p.nodeGuideCursor}\n\n${p.nodeGuideClaudeCode}\n<code>${claudeCode}</code>\n\n` +
+    `${p.nodeGuideWindsurf}\n<pre><code class="language-json">${windsurf}</code></pre>\n\n` +
+    `${p.nodeGuideClaudeDesktop}\n<pre><code class="language-json">${bridge}</code></pre>\n\n` +
+    `${p.nodeGuideBilling}\n\n${p.nodeSupport}`
+  );
+}
+
+export function botNodeTopupText(lang: BotLang, keyPrefix: string, addedUsd: number, balanceUsd: number): string {
+  const p = PACKS[lang];
+  return (
+    `${p.nodeTopupTitle(usdText(addedUsd))}\n\n${p.nodeTopupKeyLine(esc(keyPrefix))}\n` +
+    `${p.nodeTopupBalance(usdText(balanceUsd))}\n\n${p.nodeTopupNote}`
+  );
+}
+
+export interface BotNodeKeyLike {
+  keyPrefix: string;
+  balanceUsdMicros: number;
+  totalSpentMicros?: number | null;
+  isActive: boolean;
+}
+
+/** "Мои ключи": one line per key with its remaining credit. */
+export function botNodeKeysText(lang: BotLang, keys: BotNodeKeyLike[]): string {
+  const p = PACKS[lang];
+  if (keys.length === 0) return `${p.nodeKeysEmpty}\n\n${p.nodeKeysHint}`;
+  const lines = keys.slice(0, 20).map((k) => {
+    const spent = Number(k.totalSpentMicros ?? 0) / 1_000_000;
+    const parts = [`<code>${esc(k.keyPrefix)}</code>`, usdText(Number(k.balanceUsdMicros ?? 0) / 1_000_000)];
+    if (spent > 0) parts.push(`(${p.nodeKeySpent(spent.toFixed(2))})`);
+    if (!k.isActive) parts.push(`(${p.nodeKeyOff})`);
+    return `• ${parts.join(" - ")}`;
+  });
+  return `${p.nodeKeysHeader}\n${lines.join("\n")}\n\n${p.nodeKeysHint}`;
+}
+
+/** Section keyboard: trial (section view only), packs, key list, site. The
+ *  callbacks node_buy5 / node_buy15 are re-read as commands by the route. */
+export function botNodeKeyboard(lang: BotLang, opts: { trial?: boolean } = {}): object {
+  const p = PACKS[lang];
+  const rows: { text: string; callback_data: string }[][] = [];
+  if (opts.trial !== false) rows.push([{ text: p.btnNodeTrial, callback_data: "node_trial" }]);
+  rows.push(
+    [
+      { text: p.btnNodePack5, callback_data: "node_buy5" },
+      { text: p.btnNodePack15, callback_data: "node_buy15" },
+    ],
+    [{ text: p.btnNodeKeys, callback_data: "node_keys" }],
+  );
+  return {
+    inline_keyboard: [...rows, [{ text: p.btnNodeSite, url: `${BOT_SITE_URL}/node` }]],
+  };
 }
