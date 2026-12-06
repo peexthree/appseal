@@ -284,7 +284,8 @@ export async function safeFetch(
   const t = setTimeout(() => ctrl.abort(), timeoutMs);
   const baseHeaders = {
     "user-agent": "Mozilla/5.0 (compatible; AppSeal-Scanner/0.3; +https://appseal.online/bot)",
-    accept: "*/*",
+    accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "accept-language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
     ...(opts.headers ?? {}),
   };
   try {

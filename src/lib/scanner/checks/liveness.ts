@@ -217,7 +217,7 @@ export async function checkBrokenLinks(ctx: Ctx): Promise<CheckResult[]> {
   const results = await Promise.all(
     links.map(async (u) => {
       const r = await safeFetch(u, { method: "HEAD", timeoutMs: 6000 });
-      if (r.status === 405 || r.status === 501) {
+      if (r.status === 405 || r.status === 501 || r.status === 403 || r.status === 429) {
         const r2 = await safeFetch(u, { timeoutMs: 6000, maxBody: 1024 });
         return { u, status: r2.status };
       }
@@ -225,8 +225,11 @@ export async function checkBrokenLinks(ctx: Ctx): Promise<CheckResult[]> {
     }),
   );
   // status 0 (timeout / no response) is not proof of a dead link: the target
-  // may simply be slow. It gets its own counter and never feeds the fail.
-  const broken = results.filter((r) => r.status >= 400);
+  // may simply be slow. 401/403/429 are WAF/anti-bot/auth gates on live pages,
+  // not 404/5xx broken links.
+  const isBlockedStatus = (s: number) => s === 401 || s === 403 || s === 429;
+  const broken = results.filter((r) => r.status >= 400 && !isBlockedStatus(r.status));
+  const blocked = results.filter((r) => isBlockedStatus(r.status));
   const timeouts = results.filter((r) => r.status === 0);
   if (broken.length && broken.length / results.length > 0.25) {
     return [done(
@@ -238,10 +241,28 @@ export async function checkBrokenLinks(ctx: Ctx): Promise<CheckResult[]> {
       {
         code: "BROKEN_LINKS",
         detail: {
-          ru: `${broken.length} из ${results.length} внутренних ссылок отвечают ошибкой 4xx/5xx. Классический признак недостроенного приложения: разделы, на которые кликают пользователи, ведут в никуда.${timeouts.length ? ` Ещё ${timeouts.length} не ответили в срок (учтены отдельно).` : ""}`,
-          en: `${broken.length} of ${results.length} internal links answer with 4xx/5xx. A classic sign of an unfinished app: sections users click lead nowhere.${timeouts.length ? ` ${timeouts.length} more did not answer in time (counted separately).` : ""}`,
+          ru: `${broken.length} из ${results.length} внутренних ссылок отвечают ошибкой 404/5xx. Классический признак недостроенного приложения: разделы, на которые кликают пользователи, ведут в никуда.${timeouts.length ? ` Ещё ${timeouts.length} не ответили в срок (учтены отдельно).` : ""}`,
+          en: `${broken.length} of ${results.length} internal links answer with 404/5xx. A classic sign of an unfinished app: sections users click lead nowhere.${timeouts.length ? ` ${timeouts.length} more did not answer in time (counted separately).` : ""}`,
         },
         evidence: broken.slice(0, 5).map((b) => `${b.u.replace(ctx.origin, "")} → ${b.status}`),
+      },
+      Date.now() - t0,
+    )];
+  }
+  if (!broken.length && blocked.length) {
+    return [done(
+      "broken_links",
+      "info",
+      "medium",
+      0,
+      { ru: "Внутренние ссылки защищены от сканера (WAF / 403)", en: "Internal links protected from scanner (WAF / 403)" },
+      {
+        code: "LINK_WAF_BLOCKED",
+        detail: {
+          ru: `${blocked.length} из ${results.length} внутренних ссылок вернули ${blocked.map((b) => b.status).filter((v, i, a) => a.indexOf(v) === i).join("/")} для бота-сканера: обычно это защита WAF/CDN или закрытый раздел, а не битая ссылка. Штраф не начисляется.`,
+          en: `${blocked.length} of ${results.length} internal links returned ${blocked.map((b) => b.status).filter((v, i, a) => a.indexOf(v) === i).join("/")} to the scanner bot: usually a WAF/CDN rule or gated route rather than a dead link. No penalty applied.`,
+        },
+        evidence: blocked.slice(0, 5).map((b) => `${b.u.replace(ctx.origin, "")} → ${b.status}`),
       },
       Date.now() - t0,
     )];

@@ -129,16 +129,29 @@ export async function checkTrustProbes(ctx: Ctx): Promise<CheckResult[]> {
     maxBody: 32 * 1024,
   });
   const smOk = sm.ok && sm.status === 200 && /<(?:urlset|sitemapindex)/i.test(sm.body);
-  out.push(done("seo_sitemap", smOk ? "pass" : "warn", "low", smOk ? 0 : 1, {
-    ru: smOk ? "sitemap.xml доступен" : "sitemap.xml не найден",
-    en: smOk ? "sitemap.xml is available" : "sitemap.xml is missing",
+  const smBlocked = sm.status === 403 || sm.status === 429;
+  out.push(done("seo_sitemap", smOk ? "pass" : smBlocked ? "info" : "warn", "low", smOk || smBlocked ? 0 : 1, {
+    ru: smOk
+      ? "sitemap.xml доступен"
+      : smBlocked
+        ? "sitemap.xml закрыт для сканера (WAF / " + sm.status + ")"
+        : "sitemap.xml не найден",
+    en: smOk
+      ? "sitemap.xml is available"
+      : smBlocked
+        ? "sitemap.xml blocked for scanner (WAF / " + sm.status + ")"
+        : "sitemap.xml is missing",
   }, smOk ? undefined : {
-    code: "NO_SITEMAP",
+    code: smBlocked ? "SITEMAP_WAF_BLOCKED" : "NO_SITEMAP",
     detail: {
-      ru: "Карта сайта не найдена: поисковики находят страницы только по ссылкам, новые разделы индексируются медленнее. Сгенерируйте /sitemap.xml и укажите его в robots.txt.",
-      en: "No sitemap found: search engines discover pages through links only, new sections index slower. Generate /sitemap.xml and reference it in robots.txt.",
+      ru: smBlocked
+        ? `Запрос к /sitemap.xml получил ответ ${sm.status} от WAF/CDN: файл может существовать и быть доступным поисковикам, поэтому штраф не начисляется.`
+        : "Карта сайта не найдена: поисковики находят страницы только по ссылкам, новые разделы индексируются медленнее. Сгенерируйте /sitemap.xml и укажите его в robots.txt.",
+      en: smBlocked
+        ? `Request to /sitemap.xml returned ${sm.status} from WAF/CDN: the file may still exist for search engines, so no penalty is applied.`
+        : "No sitemap found: search engines discover pages through links only, new sections index slower. Generate /sitemap.xml and reference it in robots.txt.",
     },
-    evidence: [],
+    evidence: smBlocked ? [`/sitemap.xml → ${sm.status}`] : [],
   }, Date.now() - t0));
 
   // 3. robots.txt declares the sitemap (info either way)
