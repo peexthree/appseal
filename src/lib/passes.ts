@@ -379,6 +379,8 @@ const SELF_HOSTS_BASE = new Set([
   "purga.pro",
   "purga-mocha.vercel.app",
   "antitar.vercel.app",
+  "antitar.ru",
+  "antitar.online",
   "slime-colony.vercel.app",
   "ahmetova.vercel.app",
 ]);
