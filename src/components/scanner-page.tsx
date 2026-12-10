@@ -1086,7 +1086,7 @@ export function ScannerPage({
           {phase === "scanning" && (
             <div className="appseal-card mx-auto mt-8 max-w-2xl overflow-hidden rounded-2xl p-6 sm:p-8">
               <img
-                src="/img/scan-field.webp"
+                src="/img/scan-field-v2.webp"
                 alt=""
                 aria-hidden
                 loading="lazy"
@@ -1381,7 +1381,7 @@ export function ScannerPage({
               onBlur={() => setFocusHold(false)}
             >
               <img
-                src="/img/scan-field.webp"
+                src="/img/scan-field-v2.webp"
                 alt=""
                 aria-hidden
                 loading="lazy"
@@ -1742,7 +1742,7 @@ export function ScannerPage({
                       floats in the glass, edges melt out via a radial mask */}
                   <div aria-hidden className="relative hidden h-60 w-60 shrink-0 sm:block md:h-72 md:w-72">
                     <img
-                      src="/img/seal.webp"
+                      src="/img/seal-v2.webp"
                       alt=""
                       loading="lazy"
                       // intrinsic size + async decode: the ratio hint costs
