@@ -290,7 +290,7 @@ export default function RegistryList({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={D.searchPh[lang]}
                 aria-label={D.searchAria[lang]}
-                className="w-full rounded-xl border border-slate-800 bg-white/[0.04] py-2.5 pl-10 pr-12 text-base text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-sky-400/60 focus:bg-white/[0.06]"
+                className="min-h-11 w-full rounded-xl border border-slate-800 bg-white/[0.04] py-2.5 pl-10 pr-12 text-base text-slate-100 outline-none transition placeholder:text-slate-400 focus:border-sky-400/60 focus:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-sky-400/50"
               />
               {query && (
                 <button

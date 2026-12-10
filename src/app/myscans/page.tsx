@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { HtmlLangSync } from "@/components/html-lang-sync";
 import { Send, ShieldAlert } from "@/components/icons/appseal-icons";
+import { EmptyRadar } from "@/components/empty-state";
 import { pageLang } from "@/lib/lang-server";
 import { verifyChatToken } from "@/lib/myscans-token";
 import { getChatPassHosts, getChatRedeemedHosts, listPaidPasses } from "@/lib/passes";
@@ -169,7 +170,7 @@ export default async function MyScansPage({ searchParams }: { searchParams: Prom
               href={BOT_URL}
               target="_blank"
               rel="noopener"
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-bold text-[#090d16] transition hover:bg-sky-300"
+              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-bold text-[#090d16] transition hover:bg-sky-300"
             >
               <Send className="h-4 w-4" />
               {t("badBtn")}
@@ -236,7 +237,7 @@ export default async function MyScansPage({ searchParams }: { searchParams: Prom
                     <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
                       <Link
                         href={`/?domain=${encodeURIComponent(c.host)}#scan`}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-bold text-sky-300 transition hover:bg-sky-500/20"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3.5 py-1.5 text-xs font-bold text-sky-300 transition hover:bg-sky-500/20"
                       >
                         <ShieldAlert className="h-3.5 w-3.5" />
                         {t("rescan")}
@@ -246,7 +247,7 @@ export default async function MyScansPage({ searchParams }: { searchParams: Prom
                           href={`${BOT_URL}?start=${lang === "en" ? "en" : "ru"}-lp`}
                           target="_blank"
                           rel="noopener"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400 px-3 py-1.5 text-xs font-bold text-[#090d16] transition hover:bg-emerald-300"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-emerald-400 px-3.5 py-1.5 text-xs font-bold text-[#090d16] transition hover:bg-emerald-300"
                         >
                           <Send className="h-3.5 w-3.5" />
                           {t("passRenewCta")}
@@ -258,11 +259,12 @@ export default async function MyScansPage({ searchParams }: { searchParams: Prom
               </div>
             ) : (
               <div className="appseal-glass-card mt-8 rounded-2xl p-8 text-center">
-                <p className="text-sm leading-relaxed text-slate-400">{t("emptyText")}</p>
+                <EmptyRadar className="mx-auto h-28 w-28" />
+                <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-slate-400">{t("emptyText")}</p>
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                   <Link
                     href="/"
-                    className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-bold text-[#090d16] transition hover:bg-sky-300"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-sky-400 px-5 py-2.5 text-sm font-bold text-[#090d16] transition hover:bg-sky-300"
                   >
                     {t("emptyScan")}
                   </Link>
@@ -270,7 +272,7 @@ export default async function MyScansPage({ searchParams }: { searchParams: Prom
                     href={BOT_URL}
                     target="_blank"
                     rel="noopener"
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-5 py-2.5 text-sm font-bold text-slate-200 transition hover:border-slate-500 hover:text-slate-100"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-700 px-5 py-2.5 text-sm font-bold text-slate-200 transition hover:border-slate-500 hover:text-slate-100"
                   >
                     {t("emptyBot")}
                   </a>

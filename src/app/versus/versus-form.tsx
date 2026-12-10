@@ -49,7 +49,7 @@ export function VersusForm({ a = "", b = "", lang }: { a?: string; b?: string; l
           onChange={(e) => setHa(e.target.value)}
           placeholder="myproject.dev"
           aria-label={D.firstAria[lang]}
-          className="min-h-11 w-full rounded-xl border border-slate-800 bg-white/[0.04] px-4 py-2.5 text-base text-slate-100 outline-none transition placeholder:text-slate-400 focus:border-sky-400/60"
+          className="min-h-11 w-full rounded-xl border border-slate-800 bg-white/[0.04] px-4 py-2.5 text-base text-slate-100 outline-none transition placeholder:text-slate-400 focus:border-sky-400/60 focus-visible:ring-2 focus-visible:ring-sky-400/50"
         />
         <span className="text-center font-display text-lg font-extrabold text-slate-300">VS</span>
         <input
@@ -57,7 +57,7 @@ export function VersusForm({ a = "", b = "", lang }: { a?: string; b?: string; l
           onChange={(e) => setHb(e.target.value)}
           placeholder="other-deploy.vercel.app"
           aria-label={D.secondAria[lang]}
-          className="min-h-11 w-full rounded-xl border border-slate-800 bg-white/[0.04] px-4 py-2.5 text-base text-slate-100 outline-none transition placeholder:text-slate-400 focus:border-sky-400/60"
+          className="min-h-11 w-full rounded-xl border border-slate-800 bg-white/[0.04] px-4 py-2.5 text-base text-slate-100 outline-none transition placeholder:text-slate-400 focus:border-sky-400/60 focus-visible:ring-2 focus-visible:ring-sky-400/50"
         />
       </div>
       <button

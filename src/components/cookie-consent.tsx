@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useLang } from "@/lib/use-lang";
 import type { Lang } from "@/lib/scanner/types";
@@ -90,12 +90,33 @@ export function CookieConsent() {
   const consent = useCookieConsent();
   const lang: Lang = useLang();
   const reduceMotion = useReducedMotion();
+  const barRef = useRef<HTMLDivElement>(null);
+  // while the bar is up, reserve its height at the document tail (body rule
+  // in globals.css reads --appseal-cookie-h): the footer and the last screen
+  // of content stay reachable above the fixed bar instead of hiding under it
+  useEffect(() => {
+    const el = barRef.current;
+    const root = document.documentElement;
+    if (!el || consent !== null) {
+      root.style.removeProperty("--appseal-cookie-h");
+      return;
+    }
+    const apply = () => root.style.setProperty("--appseal-cookie-h", `${el.offsetHeight}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--appseal-cookie-h");
+    };
+  }, [consent]);
   if (consent !== null) return null;
 
   // компактная нижняя полоса вместо карточки: текст слева, кнопки справа,
   // на мобайле - колонка (текст <= 2 строк, кнопки в ряд) + safe-area снизу
   return (
     <motion.div
+      ref={barRef}
       role="dialog"
       aria-label={COPY.aria[lang]}
       initial={{ y: "100%" }}

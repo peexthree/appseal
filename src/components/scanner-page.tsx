@@ -893,7 +893,7 @@ export function ScannerPage({
                 {suggestOpen && suggestionMatches.length > 0 && (
                   <div
                     className="appseal-dropdown absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl"
-                    role="listbox"
+                    role="group"
                     aria-label={t(lang, "suggestTitle")}
                   >
                     <p className="px-3.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
@@ -903,8 +903,6 @@ export function ScannerPage({
                       <button
                         key={c.target}
                         type="button"
-                        role="option"
-                        aria-selected={false}
                         onMouseDown={(e) => {
                           e.preventDefault();
                           setSuggestOpen(false);

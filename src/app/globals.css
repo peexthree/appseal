@@ -139,6 +139,10 @@
     background-position: center top;
     background-repeat: no-repeat;
     background-attachment: fixed;
+    /* space reserved for the fixed cookie bar while it is visible - the
+       component sets --appseal-cookie-h to the measured bar height and
+       removes it on dismiss, so page tails never hide under the bar */
+    padding-bottom: var(--appseal-cookie-h, 0px);
   }
   /* iOS Safari ignores background-attachment: fixed and stretches scrolling -
      let the backdrop scroll with the page there instead of glitching */

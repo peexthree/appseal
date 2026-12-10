@@ -9,7 +9,7 @@ export function EmptyRadar({ className = "" }: { className?: string }) {
       viewBox="0 0 120 120"
       fill="none"
       aria-hidden
-      className={`text-slate-600 ${className}`}
+      className={`text-slate-400 ${className}`}
     >
       {/* outer frame: rounded square HUD viewport */}
       <rect x="8" y="8" width="104" height="104" rx="14" stroke="currentColor" strokeWidth="1.6" />
