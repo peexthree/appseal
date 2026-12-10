@@ -78,7 +78,7 @@ export function CookiePrefs() {
       </p>
       <button
         onClick={resetCookieConsent}
-        className="shrink-0 rounded-md border border-slate-700 px-3.5 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-slate-500 hover:text-slate-100"
+        className="min-h-11 shrink-0 rounded-md border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-300 transition hover:border-slate-500 hover:text-slate-100"
       >
         {lang === "en" ? "Reset and choose again" : "Сбросить и выбрать заново"}
       </button>
@@ -104,8 +104,8 @@ export function CookieConsent() {
       className="fixed inset-x-0 bottom-0 z-[70] border-t border-white/[0.07] bg-[rgba(9,13,22,0.85)] backdrop-blur-xl"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-5 sm:py-3.5">
-        <p className="line-clamp-2 min-w-0 flex-1 text-xs leading-snug text-slate-400 sm:line-clamp-1">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-1.5 px-4 py-2 sm:flex-row sm:items-center sm:gap-5 sm:py-3">
+        <p className="line-clamp-2 min-w-0 flex-1 text-[11px] leading-snug text-slate-300 sm:text-xs sm:line-clamp-1">
           {COPY.bodyA[lang]}
           <Link
             href="/legal"
@@ -118,13 +118,13 @@ export function CookieConsent() {
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             onClick={() => setCookieConsent("granted")}
-            className="flex-1 rounded-full border border-sky-400/40 bg-sky-400/10 px-3.5 py-1.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-400/20 sm:flex-none"
+            className="flex min-h-11 flex-1 items-center justify-center rounded-full border border-sky-400/40 bg-sky-400/10 px-4 py-2 text-xs font-semibold text-sky-300 transition hover:bg-sky-400/20 sm:flex-none"
           >
             {COPY.accept[lang]}
           </button>
           <button
             onClick={() => setCookieConsent("denied")}
-            className="flex-1 rounded-full px-3.5 py-1.5 text-xs font-medium text-slate-400 transition hover:text-slate-200 sm:flex-none"
+            className="flex min-h-11 flex-1 items-center justify-center rounded-full px-4 py-2 text-xs font-medium text-slate-300 transition hover:text-slate-100 sm:flex-none"
           >
             {COPY.deny[lang]}
           </button>

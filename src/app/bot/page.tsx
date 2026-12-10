@@ -208,11 +208,11 @@ export default async function BotPage() {
       <footer className="mt-auto border-t border-slate-800/70 bg-[#070b13]">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 py-8 text-center sm:flex-row sm:px-6 sm:text-left">
           <div className="space-y-1">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               © {new Date().getFullYear()} AppSeal · Crawler & Scanner Documentation
             </p>
-            <p className="font-mono text-[11px] text-slate-700">
-              <Link href="/" className="transition hover:text-slate-500">{t("fHome")}</Link> · <Link href="/registry" className="transition hover:text-slate-500">{t("fRegistry")}</Link> · <Link href="/stats" className="transition hover:text-slate-500">{t("fStats")}</Link> · <Link href="/fixes" className="transition hover:text-slate-500">{t("fFixes")}</Link> · <Link href="/legal" className="transition hover:text-slate-500">{t("fLegal")}</Link>
+            <p className="font-mono text-[11px] text-slate-400">
+              <Link href="/" className="inline-flex min-h-11 items-center px-2 transition hover:text-slate-100">{t("fHome")}</Link> · <Link href="/registry" className="inline-flex min-h-11 items-center px-2 transition hover:text-slate-100">{t("fRegistry")}</Link> · <Link href="/stats" className="inline-flex min-h-11 items-center px-2 transition hover:text-slate-100">{t("fStats")}</Link> · <Link href="/fixes" className="inline-flex min-h-11 items-center px-2 transition hover:text-slate-100">{t("fFixes")}</Link> · <Link href="/legal" className="inline-flex min-h-11 items-center px-2 transition hover:text-slate-100">{t("fLegal")}</Link>
             </p>
           </div>
           <div className="shrink-0 transition-transform hover:scale-[1.02]">

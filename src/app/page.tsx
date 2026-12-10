@@ -58,7 +58,8 @@ export async function generateMetadata(): Promise<Metadata> {
       title: META[lang].title,
       description: META[lang].description,
       type: "website",
-      images: ["/OG1.jpg"],
+      locale: lang === "en" ? "en_US" : "ru_RU",
+      images: [{ url: "/OG1.jpg", width: 1200, height: 630 }],
     },
     twitter: {
       card: "summary_large_image",

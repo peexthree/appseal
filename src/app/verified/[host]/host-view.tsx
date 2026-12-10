@@ -91,7 +91,7 @@ export function HostView({ host, history, latest }: { host: string; history: Reg
               <p className="mt-2 text-xs leading-relaxed text-slate-400">
                 {gm.description[lang]}
               </p>
-              <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+              <p className="mt-3 text-[11px] leading-relaxed text-slate-300">
                 {t("autoNote")}
                 <Link href="/legal" className="underline decoration-slate-600 hover:text-slate-300">
                   {t("optout")}
@@ -103,7 +103,7 @@ export function HostView({ host, history, latest }: { host: string; history: Reg
 
           {history.length >= 2 ? (
             <div className="mt-8 rounded-2xl appseal-glass-card p-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{t("dynTitle")}</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-300">{t("dynTitle")}</p>
               <div className="mt-3 flex h-24 items-end gap-1.5">
                 {history.map((e) => {
                   const em = GRADE_META[e.grade as keyof typeof GRADE_META];
@@ -121,7 +121,7 @@ export function HostView({ host, history, latest }: { host: string; history: Reg
                   );
                 })}
               </div>
-              <div className="mt-1.5 flex justify-between font-mono text-[9px] text-slate-600">
+              <div className="mt-1.5 flex justify-between font-mono text-[10px] text-slate-300">
                 <span>{dateFmt[lang].format(new Date(history[0].ts))}</span>
                 <span>{dateFmt[lang].format(new Date(latest.ts))}</span>
               </div>
@@ -143,20 +143,21 @@ export function HostView({ host, history, latest }: { host: string; history: Reg
 
           <h2 className="font-display mt-10 text-xl font-extrabold">{t("histTitle")}</h2>
           <div className="mt-4 overflow-hidden rounded-2xl appseal-glass-card">
-            <p className="px-5 pt-4 text-xs font-bold uppercase tracking-wider text-slate-500">{t("dynLabel")}</p>
+            <p className="px-5 pt-4 text-xs font-bold uppercase tracking-wider text-slate-300">{t("dynLabel")}</p>
             <ul className="mt-2 divide-y divide-slate-800/70">
               {shownGroups.map((g) => {
                 const em = GRADE_META[g.grade as keyof typeof GRADE_META];
                 const first = g.firstId === history[0].id;
                 const last = g.lastId === latest.id;
                 return (
-                  <li key={g.firstId} className="flex items-center gap-4 px-5 py-3.5">
+                  <li key={g.firstId} className="flex items-center gap-2.5 px-4 py-3.5 sm:gap-4 sm:px-5">
                     <img
                       src={getTrophyPath(g.grade)}
-                      alt={`AppSeal ${g.grade}`}
+                      alt=""
+                      aria-hidden="true"
                       width={36}
                       height={36}
-                      className="h-9 w-9 object-contain"
+                      className="h-9 w-9 shrink-0 object-contain"
                     />
                     <span
                       className="inline-flex h-7 min-w-8 items-center justify-center rounded-md border px-2 font-display text-sm font-extrabold"
@@ -164,13 +165,13 @@ export function HostView({ host, history, latest }: { host: string; history: Reg
                     >
                       {g.grade}
                     </span>
-                    <span className="font-mono text-sm font-bold text-slate-200">{g.score}/100</span>
-                    <span className="flex-1 text-sm text-slate-400">
+                    <span className="whitespace-nowrap font-mono text-sm font-bold text-slate-200">{g.score}/100</span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-slate-400">
                       {histDateLabel(g, lang, new Date(g.from).getUTCFullYear() < latestYear)}
                     </span>
                     <Link
                       href={`/report/${last ? latest.id : g.firstId}`}
-                      className="text-xs font-semibold text-sky-400 transition hover:text-sky-300"
+                      className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-xs font-semibold text-sky-400 transition hover:text-sky-300"
                     >
                       {first ? t("firstScan") : last ? t("verifyLast") : t("verifyMid")}
                     </Link>
@@ -180,7 +181,7 @@ export function HostView({ host, history, latest }: { host: string; history: Reg
             </ul>
           </div>
 
-          <p className="mt-6 text-xs leading-relaxed text-slate-500">
+          <p className="mt-6 text-xs leading-relaxed text-slate-300">
             {t("privacyNoteA")}
             <Link href="/legal" className="underline decoration-slate-600 hover:text-slate-300">{t("privacyLink")}</Link>
             {t("privacyNoteB")}
@@ -203,7 +204,7 @@ export function HostView({ host, history, latest }: { host: string; history: Reg
       )}
 
       <footer className="mt-auto border-t border-slate-800/70 bg-[#070b13]">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-slate-500 sm:px-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-slate-300 sm:px-6">
           <span>AppSeal Engine · External Black-Box Security Scanner</span>
           <span className="inline-flex items-center gap-1.5">
             {D.footerProfile[lang]}

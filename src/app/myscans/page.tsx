@@ -207,30 +207,30 @@ export default async function MyScansPage({ searchParams }: { searchParams: Prom
                     <dl className="mt-3 space-y-1.5 text-[13px]">
                       {c.score !== null && (
                         <div className="flex items-baseline justify-between gap-3">
-                          <dt className="text-slate-500">{t("scoreLabel")}</dt>
+                          <dt className="text-slate-400">{t("scoreLabel")}</dt>
                           <dd className="font-mono font-semibold text-slate-200">{c.score}/100</dd>
                         </div>
                       )}
                       {c.ts !== null && (
                         <div className="flex items-baseline justify-between gap-3">
-                          <dt className="text-slate-500">{t("lastScan")}</dt>
+                          <dt className="text-slate-400">{t("lastScan")}</dt>
                           <dd className="text-slate-300">{fmtDate(c.ts)}</dd>
                         </div>
                       )}
                       {c.until && (
                         <div className="flex items-baseline justify-between gap-3">
-                          <dt className="text-slate-500">{t("passUntil")}</dt>
+                          <dt className="text-slate-400">{t("passUntil")}</dt>
                           <dd className="text-slate-300">{fmtDate(c.until)}</dd>
                         </div>
                       )}
                       {c.expired && (
                         <div className="flex items-baseline justify-between gap-3">
-                          <dt className="text-slate-500">{t("passUntil")}</dt>
+                          <dt className="text-slate-400">{t("passUntil")}</dt>
                           <dd className="font-semibold text-amber-400">{t("passExpired")}</dd>
                         </div>
                       )}
                     </dl>
-                    {c.ts === null && <p className="mt-2 text-[11px] text-slate-500">{t("noScan")}</p>}
+                    {c.ts === null && <p className="mt-2 text-[11px] text-slate-400">{t("noScan")}</p>}
                     {/* next steps: without them the cabinet is a dead end -
                         the paying user returns here and has nowhere to go */}
                     <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
@@ -284,11 +284,11 @@ export default async function MyScansPage({ searchParams }: { searchParams: Prom
       <footer className="mt-auto border-t border-slate-800/70 bg-[#070b13]">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 py-8 text-center sm:flex-row sm:px-6 sm:text-left">
           <div className="space-y-1">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               © {new Date().getFullYear()} AppSeal · {t("footTag")}
             </p>
-            <p className="font-mono text-[11px] text-slate-700">
-              <Link href="/" className="transition hover:text-slate-500">{t("fHome")}</Link> · <Link href="/stats" className="transition hover:text-slate-500">{t("fStats")}</Link> · <Link href="/legal" className="transition hover:text-slate-500">{t("fLegal")}</Link>
+            <p className="font-mono text-[11px] text-slate-400">
+              <Link href="/" className="inline-flex min-h-11 items-center px-2 transition hover:text-slate-100">{t("fHome")}</Link> · <Link href="/stats" className="inline-flex min-h-11 items-center px-2 transition hover:text-slate-100">{t("fStats")}</Link> · <Link href="/legal" className="inline-flex min-h-11 items-center px-2 transition hover:text-slate-100">{t("fLegal")}</Link>
             </p>
           </div>
           <div className="shrink-0 transition-transform hover:scale-[1.02]">

@@ -49,15 +49,15 @@ export function VersusForm({ a = "", b = "", lang }: { a?: string; b?: string; l
           onChange={(e) => setHa(e.target.value)}
           placeholder="myproject.dev"
           aria-label={D.firstAria[lang]}
-          className="w-full rounded-xl border border-slate-800 bg-white/[0.04] px-4 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-sky-400/60"
+          className="min-h-11 w-full rounded-xl border border-slate-800 bg-white/[0.04] px-4 py-2.5 text-base text-slate-100 outline-none transition placeholder:text-slate-400 focus:border-sky-400/60"
         />
-        <span className="text-center font-display text-lg font-extrabold text-slate-500">VS</span>
+        <span className="text-center font-display text-lg font-extrabold text-slate-300">VS</span>
         <input
           value={hb}
           onChange={(e) => setHb(e.target.value)}
           placeholder="other-deploy.vercel.app"
           aria-label={D.secondAria[lang]}
-          className="w-full rounded-xl border border-slate-800 bg-white/[0.04] px-4 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-600 focus:border-sky-400/60"
+          className="min-h-11 w-full rounded-xl border border-slate-800 bg-white/[0.04] px-4 py-2.5 text-base text-slate-100 outline-none transition placeholder:text-slate-400 focus:border-sky-400/60"
         />
       </div>
       <button

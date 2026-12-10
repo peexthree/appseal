@@ -7,6 +7,7 @@ import { isDofollow, PLATFORM_LABELS, type RegistryChipKey, type RegistryEntry }
 import { getTrophyPath, GRADE_META } from "@/lib/scanner/grade";
 import type { Lang } from "@/lib/scanner/types";
 import { Search, X, ArrowRight } from "@/components/icons/appseal-icons";
+import { EmptyRadar } from "@/components/empty-state";
 
 const D = {
   h1: { ru: "Реестр техосмотра", en: "Inspection registry" },
@@ -40,7 +41,7 @@ const D = {
   pageLast: { ru: "Последняя страница", en: "Last page" },
   noResults: { ru: "Ничего не найдено по «", en: "Nothing found for \"" },
   noResultsEnd: { ru: "». Введите домен без https:// и www.", en: "\". Type the domain without https:// and www." },
-  blurTitle: { ru: "Ссылка и описание открыты для классов A и A+", en: "The link and description open for grades A and A+" },
+  maskedTitle: { ru: "Ссылка и описание открыты для классов A и A+", en: "The link and description open for grades A and A+" },
   lockedDesc: { ru: "Описание и ссылка откроются вместе с классом A", en: "The description and link unlock together with grade A" },
   profile: { ru: "профиль", en: "profile" },
   profileTitle: { ru: "Публичный профиль домена с историей проверок", en: "Public domain profile with scan history" },
@@ -100,6 +101,8 @@ function GradeChip({ grade }: { grade: string }) {
 
 function RegistryRow({ entry, lang }: { entry: RegistryEntry; lang: Lang }) {
   const dofollow = isDofollow(entry);
+  const hostExt = entry.host.includes(".") ? entry.host.split(".").pop() : "";
+  const maskedHost = hostExt ? `•••.${hostExt}` : "•••";
   const trophyPath = getTrophyPath(entry.grade);
   const meta = GRADE_META[entry.grade as keyof typeof GRADE_META];
   const statusLabel = meta?.label[lang] ?? "";
@@ -128,14 +131,14 @@ function RegistryRow({ entry, lang }: { entry: RegistryEntry; lang: Lang }) {
               {entry.host}
             </a>
           ) : (
-            /* below A the host is blurred and not linked: registry traffic is
+            /* below A the host is masked and not linked: registry traffic is
                the reward for earning the badge, search still matches the name */
             <span
               aria-hidden="true"
-              title={D.blurTitle[lang]}
-              className="truncate select-none blur-[3px] text-sm font-semibold text-slate-100"
+              title={D.maskedTitle[lang]}
+              className="truncate select-none font-mono text-sm text-slate-400"
             >
-              {entry.host}
+              {maskedHost}
             </span>
           )}
           {statusLabel && (
@@ -151,7 +154,7 @@ function RegistryRow({ entry, lang }: { entry: RegistryEntry; lang: Lang }) {
         ) : (
           /* the description text itself never leaves the server for sub-A
              hosts (stripped in registry/page.tsx) - render the incentive */
-          <p className="mt-0.5 truncate text-xs text-slate-600 italic">
+          <p className="mt-0.5 truncate text-xs text-slate-400 italic">
             {D.lockedDesc[lang]}
           </p>
         )}
@@ -174,12 +177,12 @@ function RegistryRow({ entry, lang }: { entry: RegistryEntry; lang: Lang }) {
           </a>
         </>
       ) : (
-        /* action CTA without leaking the blurred host: the scanner opens
+        /* action CTA without leaking the masked host: the scanner opens
            clean, the owner (who found the row by searching their domain)
-           types it themselves - the blur stays meaningful */
+           types it themselves */
         <a
           href="/"
-          className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-400 transition hover:bg-sky-500/20 hover:text-sky-300"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-400 transition hover:bg-sky-500/20 hover:text-sky-300"
           title={D.fixTitle[lang]}
         >
           {D.fixCta[lang]}
@@ -222,9 +225,9 @@ export default function RegistryList({
   };
 
   const pageLinkCls =
-    "rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-slate-600 hover:text-slate-100";
+    "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-slate-600 hover:text-slate-100";
   const pageDisabledCls =
-    "rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-600 pointer-events-none opacity-40";
+    "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-400 pointer-events-none opacity-40";
 
   return (
     <>
@@ -242,7 +245,8 @@ export default function RegistryList({
 
         {total === 0 && chip === "all" && !q.trim() ? (
           <div className="mt-10 rounded-2xl appseal-glass-card p-10 text-center">
-            <p className="text-slate-400">{D.emptyTitle[lang]}</p>
+            <EmptyRadar className="mx-auto h-28 w-28" />
+            <p className="mt-4 text-slate-400">{D.emptyTitle[lang]}</p>
             <Link
               href="/"
               className="mt-4 inline-block rounded-md bg-sky-400 px-5 py-2 text-sm font-bold text-[#090d16] transition hover:bg-sky-300"
@@ -263,7 +267,7 @@ export default function RegistryList({
                     key={k}
                     href={buildHref(k, query)}
                     aria-pressed={active}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${cls}`}
+                    className={`inline-flex min-h-11 items-center justify-center rounded-full border px-3 py-1 text-xs font-semibold transition ${cls}`}
                   >
                     {k === "all" ? D.chipsAll[lang] : k === "top" ? D.chipsTop[lang] : PLATFORM_LABELS[k][lang]}
                     <span className="ml-1.5 font-mono text-[11px] opacity-70">{chipCounts[k]}</span>
@@ -286,7 +290,7 @@ export default function RegistryList({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={D.searchPh[lang]}
                 aria-label={D.searchAria[lang]}
-                className="w-full rounded-xl border border-slate-800 bg-white/[0.04] py-2.5 pl-10 pr-10 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-sky-400/60 focus:bg-white/[0.06]"
+                className="w-full rounded-xl border border-slate-800 bg-white/[0.04] py-2.5 pl-10 pr-12 text-base text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-sky-400/60 focus:bg-white/[0.06]"
               />
               {query && (
                 <button
@@ -296,7 +300,7 @@ export default function RegistryList({
                     submitSearch("");
                   }}
                   aria-label={D.clearAria[lang]}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 transition hover:text-slate-200"
+                  className="absolute right-1 top-1/2 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded p-1 text-slate-500 transition hover:text-slate-200"
                 >
                   <X size={14} />
                 </button>
@@ -360,7 +364,8 @@ export default function RegistryList({
 
             {rows.length === 0 ? (
               <div className="mt-4 rounded-2xl appseal-glass-card p-10 text-center">
-                <p className="text-slate-400">
+                <EmptyRadar className="mx-auto h-28 w-28" />
+                <p className="mt-4 text-slate-400">
                   {D.noResults[lang]}{q.trim() || (chip !== "all" && chip !== "top" ? PLATFORM_LABELS[chip][lang] : "")}{D.noResultsEnd[lang]}
                 </p>
               </div>
@@ -374,7 +379,7 @@ export default function RegistryList({
           </>
         )}
 
-        <p className="mt-8 text-xs leading-relaxed text-slate-600">
+        <p className="mt-8 text-xs leading-relaxed text-slate-400">
           {D.explainer[lang]}
         </p>
       </main>
@@ -385,8 +390,8 @@ export default function RegistryList({
             <p className="text-xs text-slate-500">
               © {new Date().getFullYear()} AppSeal · {D.footerTrust[lang]}
             </p>
-            <p className="font-mono text-[11px] text-slate-700">
-              <a href="/" className="transition hover:text-slate-500">{D.fHome[lang]}</a> · <a href="/stats" className="transition hover:text-slate-500">{D.fStats[lang]}</a> · <a href="/versus" className="transition hover:text-slate-500">versus</a> · <a href="/fixes" className="transition hover:text-slate-500">{D.fFixes[lang]}</a> · <a href="/bot" className="transition hover:text-slate-500">{D.fBot[lang]}</a> · <a href="/legal" className="transition hover:text-slate-500">{D.fLegal[lang]}</a>
+            <p className="font-mono text-[11px] text-slate-400">
+              <a href="/" className="transition hover:text-slate-200">{D.fHome[lang]}</a> · <a href="/stats" className="transition hover:text-slate-200">{D.fStats[lang]}</a> · <a href="/versus" className="transition hover:text-slate-200">versus</a> · <a href="/fixes" className="transition hover:text-slate-200">{D.fFixes[lang]}</a> · <a href="/bot" className="transition hover:text-slate-200">{D.fBot[lang]}</a> · <a href="/legal" className="transition hover:text-slate-200">{D.fLegal[lang]}</a>
             </p>
           </div>
           <div className="shrink-0 transition-transform hover:scale-[1.02]">

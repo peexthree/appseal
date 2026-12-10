@@ -228,7 +228,7 @@ function ReviewStars({ rating, lang }: { rating: number; lang: Lang }) {
       className="shrink-0 text-xs tracking-widest text-amber-400"
     >
       <span aria-hidden>{"★".repeat(n)}</span>
-      <span aria-hidden className="text-slate-600">
+      <span aria-hidden className="text-slate-400">
         {"☆".repeat(5 - n)}
       </span>
     </span>
@@ -262,13 +262,13 @@ function ConsentCheck({
           onToggle();
         }
       }}
-      className={`mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${
+      className={`grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[6px] border transition duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${
         checked
           ? "border-sky-400 bg-sky-400 text-[#090d16]"
-          : "border-white/20 bg-white/[0.03] text-transparent hover:border-white/35"
+          : "border-white/25 bg-white/[0.03] text-transparent hover:border-white/40"
       }`}
     >
-      <Check className="h-3 w-3" strokeWidth={3} />
+      <Check className="h-3.5 w-3.5" strokeWidth={3} />
     </span>
   );
 }
@@ -292,7 +292,7 @@ function LandingReviews({ lang }: { lang: Lang }) {
   if (reviews === null) return null;
   if (reviews.length === 0) {
     return (
-      <p className="mx-auto mt-8 max-w-2xl text-center text-sm leading-relaxed text-slate-500">
+      <p className="mx-auto mt-8 max-w-2xl text-center text-sm leading-relaxed text-slate-400">
         {t(lang, "reviewsEmpty")}
       </p>
     );
@@ -308,12 +308,13 @@ function LandingReviews({ lang }: { lang: Lang }) {
             <ReviewStars rating={r.rating} lang={lang} />
           </div>
           {r.featured && (
-            <p className="mt-1.5 text-[11px] font-semibold text-amber-400">
-              <span aria-hidden>⭐</span> {REVIEW_FEATURED_LABEL[lang]}
+            <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-amber-400">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              {REVIEW_FEATURED_LABEL[lang]}
             </p>
           )}
           {r.host && (
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-1.5 text-[11px] text-slate-400">
               {t(lang, "reviewsAboutHost")} <span className="font-mono text-slate-400">{r.host}</span>
             </p>
           )}
@@ -385,6 +386,7 @@ export function ScannerPage({
 
   useEffect(() => {
     if (casePaused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setInterval(() => {
       setCaseIdx((cur) => (cur + 1) % 5);
     }, 6000);
@@ -452,7 +454,12 @@ export function ScannerPage({
   useEffect(() => {
     const video = heroVideoRef.current;
     if (!video || video.getAttribute("src")) return;
+    // reduced motion: the poster alone carries the hero, no loop behind text
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let started = false;
     const start = () => {
+      if (started) return;
+      started = true;
       requestAnimationFrame(() => {
         video.setAttribute("src", "/video/Radar_pulse.mp4");
         video.play().catch(() => {
@@ -460,17 +467,39 @@ export function ScannerPage({
         });
       });
     };
+    // pause while the hero is off-screen - the loop must not burn GPU
+    // during the whole scroll session (pricing video already does this)
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!video.getAttribute("src")) return;
+        if (entry.isIntersecting) {
+          void video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      },
+      { threshold: 0.02 },
+    );
+    io.observe(video);
+    let timer = 0;
     if (document.readyState === "complete") {
-      const id = window.setTimeout(start, 80);
-      return () => window.clearTimeout(id);
+      timer = window.setTimeout(start, 80);
+    } else {
+      window.addEventListener("load", start, { once: true });
     }
-    window.addEventListener("load", start, { once: true });
-    return () => window.removeEventListener("load", start);
+    return () => {
+      io.disconnect();
+      window.clearTimeout(timer);
+      window.removeEventListener("load", start);
+    };
   }, []);
 
-  // grade showcase walks the ranks on its own every 5s
+  // grade showcase walks the ranks on its own every 5s (still when the
+  // visitor asked the OS for reduced motion - a changing rank is content
+  // motion, not decoration; manual hover/tap still works via cycleHold)
   useEffect(() => {
     if (cycleHold) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = window.setInterval(() => {
       setShowGrade((cur) => GRADE_ORDER[(GRADE_ORDER.indexOf(cur) + 1) % GRADE_ORDER.length]);
     }, 5000);
@@ -839,7 +868,7 @@ export function ScannerPage({
                           onFocus={() => setSuggestOpen(true)}
                           onBlur={() => window.setTimeout(() => setSuggestOpen(false), 140)}
                           placeholder={t(lang, "inputPlaceholder")}
-                          className="h-12 w-full flex-1 border-white/10 bg-white/[0.03] text-base text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] placeholder:text-slate-500 focus-visible:border-sky-400/50 focus-visible:ring-sky-400/[0.08]"
+                          className="h-12 w-full flex-1 border-white/10 bg-white/[0.03] text-base text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] placeholder:text-slate-400 focus-visible:border-sky-400/50 focus-visible:ring-sky-400/[0.08]"
                           inputMode="url"
                           aria-label={lang === "ru" ? "Адрес приложения" : "App URL"}
                           data-scan-input
@@ -867,7 +896,7 @@ export function ScannerPage({
                     role="listbox"
                     aria-label={t(lang, "suggestTitle")}
                   >
-                    <p className="px-3.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">
+                    <p className="px-3.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
                       {t(lang, "suggestTitle")}
                     </p>
                     {suggestionMatches.map((c) => (
@@ -883,7 +912,16 @@ export function ScannerPage({
                           ymGoal("chip_scan", { target: c.target });
                           void startScan(c.target);
                         }}
-                        className="appseal-chip flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-slate-300 hover:bg-slate-800/70"
+                        onClick={(e) => {
+                          // keyboard activation fires click with detail 0 and
+                          // no mousedown - without this Enter/Space did nothing
+                          if (e.detail !== 0) return;
+                          setSuggestOpen(false);
+                          track("chip_scan", { target: c.target });
+                          ymGoal("chip_scan", { target: c.target });
+                          void startScan(c.target);
+                        }}
+                        className="appseal-chip flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-slate-300 hover:bg-slate-800/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
                         style={{ "--grade-color": GRADE_META[c.grade].color } as CSSProperties}
                       >
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: GRADE_META[c.grade].color }} />
@@ -900,12 +938,12 @@ export function ScannerPage({
                             </span>
                           )}
                           {c.target === "demo://app" && (
-                            <span className="text-[11px] font-medium text-slate-500 sm:hidden">
+                            <span className="text-[11px] font-medium text-slate-400 sm:hidden">
                               {t(lang, "suggestDemoNote")}
                             </span>
                           )}
                           {c.target === "demo://app" && (
-                            <span className="hidden text-[11px] font-medium text-slate-500 sm:inline">
+                            <span className="hidden text-[11px] font-medium text-slate-400 sm:inline">
                               {t(lang, "suggestDemoNote")}
                             </span>
                           )}
@@ -918,16 +956,18 @@ export function ScannerPage({
 
               {/* live hint: what the engine will actually scan */}
               {url.trim().length > 0 && !/^https?:\/\//i.test(url.trim()) && (
-                <p className="mt-2 px-1 text-left text-[11px] text-slate-500">
+                <p className="mt-2 px-1 text-left text-[11px] text-slate-400">
                   {t(lang, "urlHint")}{" "}
                   <span className="font-mono text-slate-400">https://{url.trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "")}</span>
                 </p>
               )}
 
-              {/* consent: collapsed accordion row (T-04) - the short line sits
-                  under the CTA, the full 152-FZ text unfolds on demand */}
+              {/* consent: the whole row toggles the checkbox (44px hit area,
+                  tap on the text means consent, not a details toggle); the
+                  small chevron button on the right unfolds the full 152-FZ
+                  text on demand (T-04) - two targets, two jobs */}
               <div className="mt-3.5 px-1">
-                <div className="flex items-center gap-2.5">
+                <div className="flex min-h-11 items-center gap-2.5">
                   <ConsentCheck
                     checked={consent}
                     onToggle={() => setConsent((v) => !v)}
@@ -935,15 +975,23 @@ export function ScannerPage({
                   />
                   <button
                     type="button"
-                    onClick={() => setConsentOpen((v) => !v)}
-                    aria-expanded={consentOpen}
-                    className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded text-left"
+                    onClick={() => setConsent((v) => !v)}
+                    aria-pressed={consent}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center rounded text-left"
                   >
-                    <span className="truncate text-[13px] font-medium text-slate-400">
+                    <span className="text-[13px] font-medium leading-snug text-slate-300">
                       {t(lang, "consentShort")}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConsentOpen((v) => !v)}
+                    aria-expanded={consentOpen}
+                    aria-label={lang === "ru" ? "Подробнее о согласии" : "About this consent"}
+                    className="grid min-h-11 min-w-11 shrink-0 cursor-pointer place-items-center rounded-full transition hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+                  >
                     <ChevronDown
-                      className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-300 ${
+                      className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${
                         consentOpen ? "rotate-180" : ""
                       }`}
                     />
@@ -956,7 +1004,7 @@ export function ScannerPage({
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <p className="pt-2 text-[11px] leading-relaxed text-slate-500">
+                    <p className="pt-2 text-[11px] leading-relaxed text-slate-400">
                       {lang === "ru"
                         ? "Запуская проверку, вы подтверждаете, что являетесь владельцем/разработчиком ресурса или действуете с его разрешения. Скан выполняется в пассивном режиме чтения публичных HTTP-ответов."
                         : "By starting the scan, you confirm that you are the owner/developer of the resource or have authorization. The scan runs in passive mode reading public HTTP responses."}
@@ -974,16 +1022,16 @@ export function ScannerPage({
                   aria-checked={privateScan}
                   aria-label={t(lang, "privateScanLabel")}
                   onClick={() => setPrivateScan((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
                     privateScan
                       ? "border-sky-400/50 bg-sky-400/10 text-sky-300"
                       : "border-white/10 bg-white/[0.03] text-slate-400 hover:border-white/20 hover:text-slate-200"
                   }`}
                 >
-                  <Lock className={`h-3.5 w-3.5 ${privateScan ? "text-sky-400" : "text-slate-500"}`} />
+                  <Lock className={`h-3.5 w-3.5 ${privateScan ? "text-sky-400" : "text-slate-400"}`} />
                   {t(lang, "privateScanLabel")}
                 </button>
-                <span className="text-[11px] text-slate-500">{t(lang, "privateScanNote")}</span>
+                <span className="text-[11px] text-slate-400">{t(lang, "privateScanNote")}</span>
               </div>
 
               {/* trust strip: quiet pill badges under the CTA (premium SaaS
@@ -1006,7 +1054,8 @@ export function ScannerPage({
               {/* empty-state filler (T-16): fresh live grades from the same
                   server-resolved chips source - clickable to re-scan */}
               <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-600">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                  <span aria-hidden className="appseal-pulse h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
                   {t(lang, "recentLabel")}
                 </span>
                 {demoChips
@@ -1020,7 +1069,7 @@ export function ScannerPage({
                         ymGoal("chip_scan", { target: c.target });
                         void startScan(c.target);
                       }}
-                      className="appseal-chip inline-flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-2.5 py-1 font-mono text-[11px] text-slate-500 hover:text-slate-300"
+                      className="appseal-chip inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-2 font-mono text-[11px] text-slate-400 hover:text-slate-200"
                       style={{ "--grade-color": GRADE_META[c.grade].color } as CSSProperties}
                     >
                       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: GRADE_META[c.grade].color }} />
@@ -1058,11 +1107,18 @@ export function ScannerPage({
               <Button
                 variant="outline"
                 onClick={cancelScan}
-                className="mt-3 h-8 border-slate-700 bg-transparent px-3 text-[11px] font-semibold text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                className="mt-3 min-h-11 border-slate-700 bg-transparent px-4 text-[11px] font-semibold text-slate-300 hover:bg-slate-800 hover:text-slate-100"
               >
                 {t(lang, "scanCancel")}
               </Button>
-              <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-[rgba(9,13,22,0.8)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+              <div
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={scan?.progress ?? 0}
+                aria-label={t(lang, "scanning")}
+                className="mt-4 h-2.5 overflow-hidden rounded-full bg-[rgba(9,13,22,0.8)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+              >
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{
@@ -1074,11 +1130,11 @@ export function ScannerPage({
               </div>
               <p className="mt-3 text-sm text-slate-400">
                 {scan?.stage?.[lang] ?? "…"}{" "}
-                <span className="font-mono text-slate-500">{url ? url.replace(/^https?:\/\//, "") : "demo-app"}</span>
+                <span className="font-mono text-slate-400">{url ? url.replace(/^https?:\/\//, "") : "demo-app"}</span>
               </p>
               {termLines.length > 0 && (
                 <div
-                  className="appseal-scroll mt-3 max-h-28 overflow-auto rounded-md bg-[#090d16]/90 p-2.5 font-mono text-[11px] leading-relaxed text-slate-500"
+                  className="appseal-scroll mt-3 max-h-28 overflow-auto rounded-md bg-[#090d16]/90 p-2.5 font-mono text-[11px] leading-relaxed text-slate-400"
                   aria-live="polite"
                 >
                   {termLines.map((l, i) => (
@@ -1111,10 +1167,10 @@ export function ScannerPage({
                       className="flex items-center gap-2 rounded-lg border px-3 py-2.5"
                       aria-label={CATEGORY_META[c.key].title[lang]}
                     >
-                      <span className={state === "done" ? "text-emerald-400" : state === "active" ? "text-sky-400 appseal-pulse" : "text-slate-600"}>
+                      <span className={state === "done" ? "text-emerald-400" : state === "active" ? "text-sky-400 appseal-pulse" : "text-slate-400"}>
                         <c.Icon size={14} radarState={state} />
                       </span>
-                      <span className={`truncate text-[11px] font-semibold ${state === "wait" ? "text-slate-600" : "text-slate-200"}`}>
+                      <span className={`truncate text-[11px] font-semibold ${state === "wait" ? "text-slate-400" : "text-slate-200"}`}>
                         {CATEGORY_META[c.key].title[lang]}
                       </span>
                     </motion.div>
@@ -1126,7 +1182,7 @@ export function ScannerPage({
           )}
 
           {phase === "error" && quotaHit ? (
-            <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-amber-900/60 bg-amber-500/5 p-6 text-center">
+            <div role="alert" className="mx-auto mt-8 max-w-2xl rounded-2xl border border-amber-900/60 bg-amber-500/5 p-6 text-center">
               <Zap className="mx-auto h-8 w-8 text-amber-400" />
               <p className="mt-3 font-semibold text-amber-300">{t(lang, "quotaTitle")}</p>
               <p className="mt-1 text-sm text-slate-400">{t(lang, "quotaText")}</p>
@@ -1147,7 +1203,7 @@ export function ScannerPage({
               </div>
             </div>
           ) : phase === "error" && privateHit ? (
-            <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-amber-900/60 bg-amber-500/5 p-6 text-center">
+            <div role="alert" className="mx-auto mt-8 max-w-2xl rounded-2xl border border-amber-900/60 bg-amber-500/5 p-6 text-center">
               <Lock className="mx-auto h-8 w-8 text-amber-400" />
               <p className="mt-3 font-semibold text-amber-300">{t(lang, "privateHitTitle")}</p>
               <p className="mt-1 text-sm text-slate-400">{t(lang, "privateHitText")}</p>
@@ -1168,7 +1224,7 @@ export function ScannerPage({
               </div>
             </div>
           ) : phase === "error" ? (
-            <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-red-900/60 bg-red-500/5 p-6 text-center">
+            <div role="alert" className="mx-auto mt-8 max-w-2xl rounded-2xl border border-red-900/60 bg-red-500/5 p-6 text-center">
               <ShieldAlert className="mx-auto h-8 w-8 text-red-400" />
               <p className="mt-3 font-semibold text-red-300">{t(lang, "errTitle")}</p>
               <p className="mt-1 break-words text-sm text-slate-400">{error}</p>
@@ -1193,7 +1249,7 @@ export function ScannerPage({
             {[0, 1].map((copy) => (
               <ul
                 key={copy}
-                className="flex shrink-0 items-center gap-7 pr-7 font-mono text-[11px] text-slate-500"
+                className="flex shrink-0 items-center gap-7 pr-7 font-mono text-[11px] text-slate-400"
               >
                 {CHECK_TICKER.map((name) => (
                   <li key={name} className="flex items-center gap-7">
@@ -1242,7 +1298,7 @@ export function ScannerPage({
               );
             })}
           </div>
-          <p className="mt-5 text-center text-xs leading-relaxed text-slate-500">
+          <p className="mt-5 text-center text-xs leading-relaxed text-slate-400">
             {t(lang, "statsSource").replace(
               "{date}",
               new Intl.DateTimeFormat(lang === "ru" ? "ru-RU" : "en-US", {
@@ -1273,7 +1329,7 @@ export function ScannerPage({
               <div key={x.n} className="contents">
                 {i > 0 && (
                   <Reveal delay={i * 0.08 + 0.04} className="hidden md:block">
-                    <div className="flex h-full items-center justify-center text-slate-600" aria-hidden>
+                    <div className="flex h-full items-center justify-center text-slate-400" aria-hidden>
                       <ArrowRight className="h-4 w-4" />
                     </div>
                   </Reveal>
@@ -1375,11 +1431,11 @@ export function ScannerPage({
                               setShowGrade(g);
                               setCycleSeed((s) => s + 1);
                             }}
-                            className="rounded-lg border px-2.5 py-1 font-display text-sm font-extrabold transition"
+                            className="inline-flex min-h-11 items-center rounded-lg border px-3.5 py-1.5 font-display text-sm font-extrabold transition"
                             style={
                               active
                                 ? { color: m.color, borderColor: `${m.color}66`, backgroundColor: `${m.color}14` }
-                                : { color: "#64748b", borderColor: "rgba(30,41,59,0.8)" }
+                                : { color: "#94a3b8", borderColor: "rgba(30,41,59,0.8)" }
                             }
                             aria-pressed={active}
                             aria-label={
@@ -1395,11 +1451,27 @@ export function ScannerPage({
                     </div>
                     <p className="mt-3 text-sm font-bold" style={{ color: GRADE_META[showGrade].color }}>
                       {GRADE_META[showGrade].label[lang]}
-                      <span className="ml-2 font-mono text-xs text-slate-500">
+                      <span className="ml-2 font-mono text-xs text-slate-400">
                         {GRADE_META[showGrade].minScore}-{GRADE_META[showGrade].maxScore}
                       </span>
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-slate-400">{GRADE_META[showGrade].description[lang]}</p>
+                    {/* the live badge as it renders on a verified site - the
+                        trophy is a picture, this is the actual embed */}
+                    <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        {lang === "ru" ? "Живой бейдж на нашем сайте:" : "Live badge on our site:"}
+                      </span>
+                      <img
+                        src="/api/badge?host=appseal.online"
+                        alt="AppSeal Verified"
+                        width={228}
+                        height={44}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-8 w-auto object-contain"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1581,13 +1653,13 @@ export function ScannerPage({
                         },
                       ].flatMap((step, idx) => [
                         idx > 0 && (
-                          <div key={`arrow-${idx}`} className="hidden h-full items-center justify-center text-slate-600 sm:flex" aria-hidden>
+                          <div key={`arrow-${idx}`} className="hidden h-full items-center justify-center text-slate-400 sm:flex" aria-hidden>
                             <ArrowRight className="h-4 w-4" />
                           </div>
                         ),
                         <div key={step.t} className={`h-full ${step.cls}`}>
                           {idx === 2 && <span aria-hidden className="appseal-glow-once" />}
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{step.t}</p>
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{step.t}</p>
                           <p className={`font-display mt-2 text-2xl font-extrabold ${step.nc}`}>{step.n}</p>
                           <p className="mt-2 text-[13px] leading-relaxed text-slate-400">{step.desc}</p>
                         </div>,
@@ -1599,7 +1671,7 @@ export function ScannerPage({
                         <span className="h-2.5 w-2.5 rounded-full bg-red-500/70" />
                         <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
                         <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/70" />
-                        <span className="ml-2 font-mono text-[11px] text-slate-500">fix-prompt.txt</span>
+                        <span className="ml-2 font-mono text-[11px] text-slate-400">fix-prompt.txt</span>
                         <button
                           onClick={() => {
                             void navigator.clipboard.writeText(activeCase.prompt);
@@ -1702,7 +1774,7 @@ export function ScannerPage({
                       </span>
                     </span>
                   ))}
-                  <span className="inline-flex items-center rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-slate-600">
+                  <span className="inline-flex items-center rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-slate-400">
                     ···
                   </span>
                 </div>
@@ -1744,7 +1816,7 @@ export function ScannerPage({
                   {/* footer strip: one hairline across the card + a light
                       bottom shade instead of yet another bordered box */}
                   <div className="mt-auto border-t border-white/[0.06] bg-black/[0.25] px-6 pb-5 pt-3 -mx-6 -mb-6">
-                    <p className="text-[11px] leading-relaxed text-slate-500">
+                    <p className="text-[11px] leading-relaxed text-slate-400">
                       {c.extra[lang]}
                     </p>
                   </div>
@@ -1818,10 +1890,20 @@ export function ScannerPage({
                 intensity={0.45}
                 spotlightSize={280}
               >
+                <img
+                  src="/img/hero-poster.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
+                  width={1280}
+                  height={720}
+                  className="mb-4 aspect-[5/2] w-full rounded-xl border border-white/10 object-cover"
+                />
                 {/* name + "free forever" tag: the plan needs its own anchor,
                     otherwise the calm card reads as an empty stub */}
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planFree")}</p>
+                  <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planFree")}</h3>
                   <span className="rounded-full border border-sky-400/25 bg-sky-400/[0.07] px-2.5 py-0.5 text-[10px] font-bold text-sky-300">
                     {t(lang, "planFreeTag")}
                   </span>
@@ -1837,7 +1919,7 @@ export function ScannerPage({
                   ))}
                 </ul>
                 <div className="mt-auto pt-5">
-                  <p className="mb-2.5 text-center text-[11px] text-slate-500">{t(lang, "planFreeNote")}</p>
+                  <p className="mb-2.5 text-center text-[11px] text-slate-400">{t(lang, "planFreeNote")}</p>
                   <Button
                     className="h-11 w-full rounded-xl border border-white/[0.15] bg-white/[0.05] text-[13px] font-bold text-slate-100 shadow-none hover:bg-white/[0.09]"
                     onClick={() => {
@@ -1863,9 +1945,13 @@ export function ScannerPage({
                   <img
                     src="/images/covers/launch-pass.jpg"
                     alt="Appseal Launch Pass"
+                    loading="lazy"
+                    decoding="async"
+                    width={1024}
+                    height={409}
                     className="mb-4 aspect-[5/2] w-full rounded-xl border border-emerald-400/25 object-cover"
                   />
-                  <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planLP")}</p>
+                  <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planLP")}</h3>
                   <p className="font-display mt-4 text-5xl font-extrabold text-emerald-400 drop-shadow-[0_0_16px_rgba(52,211,153,0.35)]">{t(lang, "planLPPrice")}</p>
                   <p className="mt-2 text-[11px] leading-snug text-slate-400">{t(lang, "planLPSub")}</p>
                   <div className="my-5 h-px bg-white/5" />
@@ -1900,11 +1986,11 @@ export function ScannerPage({
               </div>
             </Reveal>
 
-            {/* Pro Pass: 30 days one-time, violet beat between LP and Agency */}
+            {/* Pro Pass: 30 days one-time, sky-accented between LP and Agency */}
             <Reveal delay={0.16} className="h-full">
               <SpotlightCard
-                className="appseal-plan-calm flex h-full flex-col rounded-2xl p-6"
-                spotlightColor="rgba(148,163,184,0.35)"
+                className="appseal-plan-calm appseal-plan-pro flex h-full flex-col rounded-2xl p-6"
+                spotlightColor="rgba(56,189,248,0.35)"
                 intensity={0.45}
                 spotlightSize={280}
               >
@@ -1912,9 +1998,13 @@ export function ScannerPage({
                 <img
                   src="/images/covers/pro-pass.jpg"
                   alt="Appseal Pro Pass"
-                  className="mb-4 aspect-[5/2] w-full rounded-xl border border-white/10 object-cover"
+                  loading="lazy"
+                  decoding="async"
+                  width={1024}
+                  height={409}
+                  className="mb-4 aspect-[5/2] w-full rounded-xl border border-sky-400/25 object-cover"
                 />
-                <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planPro")}</p>
+                <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planPro")}</h3>
                 <p className="font-display mt-4 text-4xl font-extrabold text-slate-100">
                   {t(lang, "planProPrice")}{" "}
                   <span className="whitespace-nowrap text-sm font-semibold text-slate-400">{t(lang, "planProPer")}</span>
@@ -1950,8 +2040,8 @@ export function ScannerPage({
             {/* Agency Pack: wholesale passes for studios, same one-time bot flow */}
             <Reveal delay={0.24} className="h-full">
               <SpotlightCard
-                className="appseal-plan-calm flex h-full flex-col rounded-2xl p-6"
-                spotlightColor="rgba(148,163,184,0.35)"
+                className="appseal-plan-calm appseal-plan-agency flex h-full flex-col rounded-2xl p-6"
+                spotlightColor="rgba(167,139,250,0.35)"
                 intensity={0.45}
                 spotlightSize={280}
               >
@@ -1959,9 +2049,13 @@ export function ScannerPage({
                 <img
                   src="/images/covers/agency-pack.jpg"
                   alt="Appseal Agency Pack"
-                  className="mb-4 aspect-[5/2] w-full rounded-xl border border-white/10 object-cover"
+                  loading="lazy"
+                  decoding="async"
+                  width={1024}
+                  height={409}
+                  className="mb-4 aspect-[5/2] w-full rounded-xl border border-violet-400/25 object-cover"
                 />
-                <p className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planAgencyTitle")}</p>
+                <h3 className="text-xs font-bold uppercase tracking-[0.08em] text-slate-400">{t(lang, "planAgencyTitle")}</h3>
                 <p className="font-display mt-4 text-4xl font-extrabold text-slate-100">
                   {t(lang, "planAgencyPrice")}{" "}
                   <span className="whitespace-nowrap text-sm font-semibold text-slate-400">{t(lang, "planAgencyPer")}</span>
@@ -1969,7 +2063,7 @@ export function ScannerPage({
                 {/* value badge with the per-project math - the deal is the
                     reason this card exists, so it gets weight (T-09) */}
                 <span className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/[0.12] px-3 py-1 text-[11px] font-bold text-emerald-300 shadow-[0_0_14px_-4px_rgba(52,211,153,0.5)]">
-                  <span aria-hidden className="font-mono">↓</span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
                   {t(lang, "planAgencyDeal")}
                 </span>
                 <p className="mt-2 text-[11px] leading-snug text-slate-400">{t(lang, "planAgencySub")}</p>
@@ -1996,7 +2090,7 @@ export function ScannerPage({
             </Reveal>
           </div>
           {/* quiet refund promise: one calm line, no badge */}
-          <p className="mt-6 text-center text-xs leading-relaxed text-slate-500">
+          <p className="mt-6 text-center text-xs leading-relaxed text-slate-400">
             {t(lang, "planRefundNote")}
           </p>
           {/* platform: wide contact bar under the plans */}
@@ -2142,28 +2236,28 @@ export function ScannerPage({
         />
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-5 px-4 py-10 text-center sm:flex-row sm:px-6 sm:text-left">
           <div className="space-y-1.5">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               © {new Date().getFullYear()} AppSeal · {t(lang, "footerText")}
             </p>
-            <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 py-1 font-mono text-[11px] text-slate-700 sm:justify-start">
+            <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 py-1 font-mono text-[11px] text-slate-400 sm:justify-start">
               <span>{t(lang, "footerEngine")}</span>
               <span>·</span>
               {list(lang, "footerNav").map((label, i) => (
                 <span key={FOOTER_NAV_HREFS[i]} className="inline-flex items-center gap-2">
                   {i > 0 && <span>·</span>}
-                  {/* py padding grows the tap target: 10px type with a 6px
-                      gap made footer links ~14px tall on phones */}
-                  <a href={FOOTER_NAV_HREFS[i]} className="px-0.5 py-1 transition hover:text-slate-400">
+                  {/* min-h-11 grows the tap target: 11px type with a 6px
+                      gap made footer links ~19px tall on phones */}
+                  <a href={FOOTER_NAV_HREFS[i]} className="inline-flex min-h-11 items-center px-1.5 py-1 transition hover:text-slate-100">
                     {label}
                   </a>
                 </span>
               ))}
               <span>·</span>
-              <a href="https://t.me/AppSeal_Monitor_Bot" target="_blank" rel="noopener" className="px-0.5 py-1 transition hover:text-slate-400">
+              <a href="https://t.me/AppSeal_Monitor_Bot" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center px-1.5 py-1 transition hover:text-slate-100">
                 bot
               </a>
               <span>·</span>
-              <a href="https://t.me/peexthree" target="_blank" rel="noopener" className="px-0.5 py-1 transition hover:text-slate-400">
+              <a href="https://t.me/peexthree" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center px-1.5 py-1 transition hover:text-slate-100">
                 telegram
               </a>
               <span>·</span>
@@ -2173,7 +2267,7 @@ export function ScannerPage({
                     ? "inline-flex items-center gap-1.5 text-amber-500/90"
                     : sysOk === true
                       ? "inline-flex items-center gap-1.5 text-emerald-500/90"
-                      : "inline-flex items-center gap-1.5 text-slate-600"
+                      : "inline-flex items-center gap-1.5 text-slate-400"
                 }
               >
                 <span
@@ -2207,7 +2301,7 @@ export function ScannerPage({
                 className="h-[44px] w-[228px] drop-shadow-[0_4px_16px_rgba(192,132,252,0.18)]"
               />
             </a>
-            <p className="mt-1.5 max-w-[228px] text-[11px] leading-snug text-slate-600">
+            <p className="mt-1.5 max-w-[228px] text-[11px] leading-snug text-slate-400">
               {t(lang, "footerBadgeNote")}
             </p>
           </div>

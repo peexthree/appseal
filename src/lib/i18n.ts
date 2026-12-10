@@ -240,7 +240,7 @@ export const DICT = {
   planAgencyPer: { ru: "/ 5 сайтов", en: "/ 5 sites" },
   planAgencyDeal: {
     ru: "298 ₽ за проект - выгода 39%",
-    en: "$3.80 per project - save 37%",
+    en: "$3.80 per project - save 39%",
   },
   planAgencySub: {
     ru: "5 пропусков Launch Pass для студий и серийных запусков",

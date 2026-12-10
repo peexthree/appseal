@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { YandexMetrika } from "@/components/yandex-metrika";
 import { CookieConsent } from "@/components/cookie-consent";
 import { VisibilityPause } from "@/components/visibility-pause";
+import { LangSync } from "@/components/lang-sync";
 
 // one sans family for body and display (Manrope was a near-invisible visual
 // double of Inter that still shipped its own woff2 per subset)
@@ -73,6 +74,7 @@ export default function RootLayout({
         className={`${inter.variable} ${jet.variable} antialiased`}
       >
         {children}
+        <LangSync />
         <Toaster />
         <VisibilityPause />
         <Analytics />

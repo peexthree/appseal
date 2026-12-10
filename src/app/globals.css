@@ -45,6 +45,16 @@
 
 :root {
   --radius: 0.625rem;
+  /* brand tokens: one source for the colors that used to be hex literals
+     repeated across the landing (bg x9, sky rgba in dozens of places) */
+  --brand-bg: #090d16;
+  --brand-sky: #38bdf8;
+  --brand-indigo: #818cf8;
+  --brand-emerald: #34d399;
+  /* AA text floors on --brand-bg: secondary >= slate-400, any 11px text
+     >= slate-300; slate-600/700 text is banned below 18px (fails 4.5:1) */
+  --text-muted: #94a3b8;
+  --text-faint: #cbd5e1;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -121,7 +131,7 @@
     font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
     /* shared page backdrop: dark hex-grid photo, tinted so every text layer
        keeps AA contrast; page roots stay transparent and let it through */
-    background-color: #090d16;
+    background-color: var(--brand-bg);
     background-image:
       linear-gradient(180deg, rgba(9, 13, 22, 0.45), rgba(9, 13, 22, 0.72)),
       url("/img/bg.webp");
@@ -137,6 +147,18 @@
       background-attachment: scroll;
       background-size: auto 100vh;
     }
+  }
+  /* keyboard focus floor: custom links/buttons/chips across the site used
+     to rely on hover only; one visible ring everywhere, inputs keep their
+     own ring (excluded here to avoid double outlines) */
+  a:focus-visible,
+  button:focus-visible,
+  [role="button"]:focus-visible,
+  [role="checkbox"]:focus-visible,
+  [role="switch"]:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--brand-sky);
+    outline-offset: 2px;
   }
 }
 
@@ -315,6 +337,17 @@
   -webkit-backdrop-filter: blur(5px);
   backdrop-filter: blur(5px);
 }
+/* paid-tier accents: Pro carries sky, Agency violet - each paid card keeps
+   its own calm edge so the row reads as a family, not featured-vs-black;
+   Launch Pass (emerald) stays the loudest by design */
+.appseal-plan-pro {
+  border-color: rgba(56, 189, 248, 0.32);
+  box-shadow: 0 0 30px -12px rgba(56, 189, 248, 0.5);
+}
+.appseal-plan-agency {
+  border-color: rgba(167, 139, 250, 0.32);
+  box-shadow: 0 0 30px -12px rgba(167, 139, 250, 0.5);
+}
 .appseal-card.appseal-glass::after,
 .appseal-glass-panel::after {
   content: "";
@@ -351,6 +384,15 @@
     backdrop-filter: none;
     background-image: none;
     background-color: rgba(10, 14, 22, 0.88);
+  }
+  /* utility blur classes outside the glass system (header pill, cookie bar,
+     report panels) - their own backgrounds are already >= 0.75 alpha dark,
+     so dropping the filter keeps AA without a repaint storm on phones */
+  .backdrop-blur-xl,
+  .backdrop-blur,
+  .backdrop-blur-md {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
@@ -455,6 +497,11 @@ html.appseal-idle .appseal-radar-sweep {
   display: flex;
   width: max-content;
   animation: appseal-marquee 40s linear infinite;
+}
+/* ticker labels sit on the photo backdrop at 11px - slate-500 there was
+   unreadable noise; the AA floor token applies */
+.appseal-marquee li {
+  color: var(--text-muted);
 }
 @keyframes appseal-marquee {
   to { transform: translateX(-50%); }
@@ -684,7 +731,8 @@ html.appseal-idle .appseal-radar-sweep {
   .appseal-live::after,
   .appseal-radar-sweep,
   .appseal-sect::after,
-  .btn-premium::after {
+  .btn-premium::after,
+  .appseal-pulse {
     animation: none;
   }
 }

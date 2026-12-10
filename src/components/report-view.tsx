@@ -20,7 +20,7 @@ import {
 import {
   CheckCircle2, XCircle, AlertTriangle, Info, MinusCircle,
   Download, RotateCcw, Copy, Check, ChevronDown, KeyRound, ShieldHeaders, Lock, Activity, Sparkles,
-  FileCheck2, Scale,
+  FileCheck2, Scale, Zap, ShieldCheck, Send, CodeXml, GitBranch, X,
 } from "@/components/icons/appseal-icons";
 
 const CAT_ICONS: Record<CategoryId, React.ReactNode> = {
@@ -38,8 +38,8 @@ function StatusIcon({ s }: { s: CheckResult["status"] }) {
   if (s === "pass") return <CheckCircle2 className={`${cls} text-emerald-400`} />;
   if (s === "fail") return <XCircle className={`${cls} text-red-500`} />;
   if (s === "warn") return <AlertTriangle className={`${cls} text-amber-500`} />;
-  if (s === "info") return <Info className={`${cls} text-slate-500`} />;
-  return <MinusCircle className={`${cls} text-slate-600`} />;
+  if (s === "info") return <Info className={`${cls} text-slate-400`} />;
+  return <MinusCircle className={`${cls} text-slate-400`} />;
 }
 
 // share icon: three nodes connected by lines (share-2 style), stroke matches
@@ -571,13 +571,13 @@ export function ReportView({
                 <>
                   <span className="hidden sm:inline-block h-4 w-px bg-slate-800 mx-1" />
                   <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-1 text-[11px] font-mono text-slate-300 border border-slate-800">
-                    <span className="text-sky-400">⚡</span> {scan.techPassport.stack}
+                    <Zap className="h-3.5 w-3.5 text-sky-400" /> {scan.techPassport.stack}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-1 text-[11px] font-mono text-slate-300 border border-slate-800">
-                    <span className="text-emerald-400">🛡️</span> {scan.techPassport.cdnWaf}
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> {scan.techPassport.cdnWaf}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-1 text-[11px] font-mono text-slate-300 border border-slate-800">
-                    <span className="text-violet-400">⏱️</span> {scan.techPassport.ttfbMs} ms
+                    <Activity className="h-3.5 w-3.5 text-violet-400" /> {scan.techPassport.ttfbMs} ms
                   </span>
                 </>
               )}
@@ -649,7 +649,7 @@ export function ReportView({
               target="_blank"
               rel="noopener"
             >
-              <span className="mr-1">✈️</span> Telegram
+              <Send className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-sky-400" /> Telegram
             </a>
           </Button>
           <Button
@@ -663,7 +663,7 @@ export function ReportView({
               target="_blank"
               rel="noopener"
             >
-              <span className="mr-1">𝕏</span> X
+              <X className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> X
             </a>
           </Button>
           <Button
@@ -682,7 +682,7 @@ export function ReportView({
       {prevScan && scan.score > prevScan.score && (
         <div className="flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-emerald-300 shadow-lg shadow-emerald-500/5">
           <div className="flex items-center gap-3">
-            <span className="text-2xl">🎉</span>
+            <CheckCircle2 className="h-8 w-8 shrink-0 text-emerald-400" />
             <div>
               <p className="text-sm font-bold text-emerald-200">
                 {lang === "ru" ? "Зафиксирован прогресс безопасности!" : "Security progress confirmed!"}
@@ -708,7 +708,7 @@ export function ReportView({
               : "bg-slate-900/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
           }`}
         >
-          <span>📋</span>
+          <FileCheck2 className="h-4 w-4" />
           <span>{lang === "ru" ? "Проверки и проблемы" : "Findings & Checks"}</span>
           {fails + warns > 0 ? (
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
@@ -720,7 +720,7 @@ export function ReportView({
             <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-extrabold ${
               activeTab === "checks" ? "bg-[#090d16] text-emerald-400" : "bg-emerald-500/20 text-emerald-400"
             }`}>
-              ✓
+              <Check className="h-3 w-3" />
             </span>
           )}
         </button>
@@ -734,7 +734,7 @@ export function ReportView({
               : "bg-slate-900/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
           }`}
         >
-          <span>🤖</span>
+          <Sparkles className="h-4 w-4" />
           <span>{lang === "ru" ? "Исправить с AI" : "Fix with AI"}</span>
           <span className={`text-[11px] font-extrabold uppercase px-1.5 py-0.2 rounded ${
             activeTab === "ai-fix" ? "bg-[#090d16]/30 text-[#090d16]" : "bg-sky-500/15 text-sky-400"
@@ -752,7 +752,7 @@ export function ReportView({
               : "bg-slate-900/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
           }`}
         >
-          <span>🏷️</span>
+          <ShieldCheck className="h-4 w-4" />
           <span>{lang === "ru" ? "Бейдж на сайт" : "Trust Badge"}</span>
           <span className={`text-[11px] font-mono font-bold ${
             activeTab === "badge" ? "text-[#090d16]" : "text-emerald-400"
@@ -770,7 +770,7 @@ export function ReportView({
               : "bg-slate-900/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
           }`}
         >
-          <span>🛠️</span>
+          <CodeXml className="h-4 w-4" />
           <span>{lang === "ru" ? "Инструменты разработчика" : "Dev Tools"}</span>
           <span className="text-[11px] text-slate-500">CI/CD, конфиги</span>
         </button>
@@ -785,7 +785,7 @@ export function ReportView({
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-base">🎯</span>
+                    <Zap className="h-4 w-4 text-sky-400" />
                     <h4 className="text-sm font-bold text-sky-200">
                       {lang === "ru" ? "Симулятор быстрого исправления" : "Fast Fix Simulator"}
                     </h4>
@@ -813,7 +813,7 @@ export function ReportView({
                   onClick={() => setActiveTab("ai-fix")}
                   className="bg-sky-400 hover:bg-sky-300 text-[#090d16] font-bold text-xs shrink-0"
                 >
-                  <span>🤖</span> {lang === "ru" ? "Сгенерировать промпт" : "Generate AI prompt"}
+                  <Sparkles className="mr-1 h-3.5 w-3.5" /> {lang === "ru" ? "Сгенерировать промпт" : "Generate AI prompt"}
                 </Button>
               </div>
             </div>
@@ -833,7 +833,7 @@ export function ReportView({
                       : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
                   }`}
                 >
-                  ⚠️ {lang === "ru" ? "Требуют внимания" : "Action Needed"} ({fails + warns})
+                  <AlertTriangle className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-amber-400" /> {lang === "ru" ? "Требуют внимания" : "Action Needed"} ({fails + warns})
                 </button>
                 <button
                   type="button"
@@ -844,7 +844,7 @@ export function ReportView({
                       : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
                   }`}
                 >
-                  🔴 {lang === "ru" ? "Критичные" : "Critical"} ({criticals})
+                  <XCircle className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-red-400" /> {lang === "ru" ? "Критичные" : "Critical"} ({criticals})
                 </button>
                 <button
                   type="button"
@@ -855,7 +855,7 @@ export function ReportView({
                       : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
                   }`}
                 >
-                  🟢 {lang === "ru" ? "Пройденные" : "Passed"} ({passes})
+                  <CheckCircle2 className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-emerald-400" /> {lang === "ru" ? "Пройденные" : "Passed"} ({passes})
                 </button>
                 <button
                   type="button"
@@ -866,7 +866,7 @@ export function ReportView({
                       : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
                   }`}
                 >
-                  📑 {lang === "ru" ? "Все проверки" : "All checks"} ({scan.results.length})
+                  <FileCheck2 className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-sky-400" /> {lang === "ru" ? "Все проверки" : "All checks"} ({scan.results.length})
                 </button>
               </div>
 
@@ -921,7 +921,7 @@ export function ReportView({
                         {catIssues}
                       </span>
                     ) : (
-                      <span className="text-[11px] text-slate-600">({count})</span>
+                      <span className="text-[11px] text-slate-400">({count})</span>
                     )}
                   </button>
                 );
@@ -933,7 +933,7 @@ export function ReportView({
           <div className="space-y-2.5">
             {filteredResults.length === 0 ? (
               <div className="rounded-xl border border-slate-800 bg-[#090d16] p-8 text-center text-slate-400">
-                <span className="text-3xl">🎉</span>
+                <CheckCircle2 className="mx-auto block h-10 w-10 text-emerald-400" />
                 <p className="mt-2 text-sm font-semibold text-slate-200">
                   {lang === "ru" ? "В этой выборке нет проверок" : "No checks match this filter"}
                 </p>
@@ -964,7 +964,7 @@ export function ReportView({
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xl">🤖</span>
+                <Sparkles className="h-5 w-5 text-sky-400" />
                 <h3 className="text-lg font-bold text-white">
                   {lang === "ru" ? "Генератор промптов для AI-разработки" : "AI Agent Fix Prompts"}
                 </h3>
@@ -992,10 +992,10 @@ export function ReportView({
             </span>
             {(
               [
-                { id: "cursor", label: "Cursor (Composer)", icon: "🎯" },
-                { id: "claude", label: "Claude Code CLI", icon: "⚡" },
-                { id: "v0", label: "v0 / Lovable / Bolt", icon: "🎨" },
-                { id: "generic", label: "Универсальный промпт", icon: "📋" },
+                { id: "cursor", label: "Cursor (Composer)", icon: <CodeXml className="h-3.5 w-3.5" /> },
+                { id: "claude", label: "Claude Code CLI", icon: <Zap className="h-3.5 w-3.5" /> },
+                { id: "v0", label: "v0 / Lovable / Bolt", icon: <Sparkles className="h-3.5 w-3.5" /> },
+                { id: "generic", label: "Универсальный промпт", icon: <FileCheck2 className="h-3.5 w-3.5" /> },
               ] as const
             ).map((t) => (
               <button
@@ -1029,7 +1029,7 @@ export function ReportView({
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xl">🏷️</span>
+                <ShieldCheck className="h-5 w-5 text-sky-400" />
                 <h3 className="text-lg font-bold text-white">
                   {lang === "ru" ? "Интерактивный бейдж доверия AppSeal" : "AppSeal Trust Badge"}
                 </h3>
@@ -1091,7 +1091,7 @@ export function ReportView({
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                🏆 3D Trophy
+                <ShieldCheck className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-amber-400" /> 3D Trophy
               </button>
               <button
                 type="button"
@@ -1102,7 +1102,7 @@ export function ReportView({
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                🛡️ Компактный щит
+                <ShieldHeaders className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-sky-400" /> Компактный щит
               </button>
             </div>
 
@@ -1177,7 +1177,7 @@ export function ReportView({
         <div className="rounded-2xl border border-slate-800 bg-[#0a0f1d]/90 p-6 sm:p-8 backdrop-blur shadow-xl space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
             <div className="flex items-center gap-2">
-              <span className="text-xl">🛠️</span>
+              <CodeXml className="h-5 w-5 text-sky-400" />
               <h3 className="text-lg font-bold text-white">
                 {lang === "ru" ? "Инструменты разработчика и хостинга" : "Developer & Hosting Tools"}
               </h3>
@@ -1194,7 +1194,7 @@ export function ReportView({
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                ⚡ {lang === "ru" ? "Конфиг хостинга" : "Hosting Patch"}
+                <Zap className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> {lang === "ru" ? "Конфиг хостинга" : "Hosting Patch"}
               </button>
               <button
                 type="button"
@@ -1205,7 +1205,7 @@ export function ReportView({
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                ⚙️ GitHub Actions CI
+                <GitBranch className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> GitHub Actions CI
               </button>
               <button
                 type="button"
@@ -1216,7 +1216,7 @@ export function ReportView({
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                📄 {lang === "ru" ? "Файлы доверия" : "Trust Files"}
+                <FileCheck2 className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> {lang === "ru" ? "Файлы доверия" : "Trust Files"}
               </button>
             </div>
           </div>

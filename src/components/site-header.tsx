@@ -161,53 +161,60 @@ export function SiteHeader({
       <div
         className={`flex items-center justify-between transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
           scrolled
-            ? "ml-4 mt-3 h-12 md:ml-6"
+            ? "ml-4 mt-3 h-14 md:ml-6"
             : "ml-[calc((100%_-_min(100%,64rem))/2)] h-20 w-full max-w-5xl px-4 sm:px-6"
         }`}
       >
-        <a
-          href="/"
-          onClick={(e) => {
-            if (scrolled) {
-              e.preventDefault();
-              setMenuOpen((v) => !v);
-            }
-          }}
-          className={`group flex shrink-0 items-center gap-3 rounded-full transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+        {/* logo always goes home; the chevron is its own 44px button that
+            toggles the quick-links panel in the scrolled state - one tap
+            target, one job (the old combined pill hijacked every logo tap
+            into opening the menu once the header collapsed) */}
+        <div
+          className={`group flex shrink-0 items-center rounded-full transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
             // в покое подложка невидима (прозрачная рамка), в скролле - стекло
             scrolled
-              ? "border border-white/[0.06] bg-[rgba(9,13,22,0.75)] px-3 py-1.5 backdrop-blur-xl"
+              ? "border border-white/[0.06] bg-[rgba(9,13,22,0.75)] pl-3 pr-1 backdrop-blur-xl"
               : "border border-transparent"
           }`}
-          aria-label="AppSeal home"
-          aria-expanded={scrolled ? menuOpen : undefined}
         >
-          <img
-            src="/ico.svg"
-            alt="AppSeal"
-            width={56}
-            height={56}
-            className={`object-contain drop-shadow-[0_0_14px_rgba(56,189,248,0.4)] transition-all duration-500 ${
-              scrolled ? "h-7 w-7" : "h-14 w-14"
-            }`}
-          />
-          <span
-            className={`font-display font-extrabold tracking-tight transition-all duration-500 ${
-              scrolled ? "text-lg" : "text-2xl"
-            }`}
+          <a
+            href="/"
+            className="flex min-h-11 items-center gap-3"
+            aria-label="AppSeal home"
           >
-            AppSeal
-          </span>
-          <span
-            className={`grid place-items-center transition-all duration-300 ${
-              scrolled ? "h-6 w-6 opacity-100" : "h-0 w-0 opacity-0"
+            <img
+              src="/ico.svg"
+              alt=""
+              aria-hidden="true"
+              width={56}
+              height={56}
+              className={`object-contain drop-shadow-[0_0_14px_rgba(56,189,248,0.4)] transition-all duration-500 ${
+                scrolled ? "h-7 w-7" : "h-14 w-14"
+              }`}
+            />
+            <span
+              className={`font-display font-extrabold tracking-tight transition-all duration-500 ${
+                scrolled ? "text-lg" : "text-2xl"
+              }`}
+            >
+              AppSeal
+            </span>
+          </a>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-label="Menu"
+            tabIndex={scrolled ? 0 : -1}
+            className={`grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-full transition-all duration-300 hover:bg-white/[0.06] ${
+              scrolled ? "opacity-100" : "pointer-events-none w-0 min-w-0 opacity-0"
             }`}
           >
             <ChevronDown
-              className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-300 ${menuOpen ? "rotate-180" : ""}`}
+              className={`h-4 w-4 text-slate-300 transition-transform duration-300 ${menuOpen ? "rotate-180" : ""}`}
             />
-          </span>
-        </a>
+          </button>
+        </div>
 
         <nav
           className={`hidden items-center gap-1 md:flex transition-all duration-300 ${
@@ -219,7 +226,7 @@ export function SiteHeader({
             <Link
               key={item.key}
               href={item.href}
-              className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
+              className={`inline-flex min-h-11 items-center rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
                 isActive(item.href) ? pillActive : pillIdle
               }`}
             >
@@ -231,7 +238,7 @@ export function SiteHeader({
             <button
               onClick={() => setToolsOpen((v) => !v)}
               aria-expanded={toolsOpen}
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
+              className={`flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
                 toolsActive ? pillActive : pillIdle
               }`}
             >
@@ -257,7 +264,7 @@ export function SiteHeader({
                       key={item.key}
                       href={item.href}
                       onClick={() => setToolsOpen(false)}
-                      className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition hover:bg-white/5 hover:text-white ${
+                      className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition hover:bg-white/5 hover:text-white ${
                         isActive(item.href) ? "text-sky-400" : "text-slate-300"
                       }`}
                     >
@@ -275,7 +282,7 @@ export function SiteHeader({
           </div>
           <a
             href="/#pricing"
-            className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${pillIdle}`}
+            className={`inline-flex min-h-11 items-center rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${pillIdle}`}
           >
             {t(lang, "navPricing")}
           </a>
@@ -292,7 +299,7 @@ export function SiteHeader({
               <button
                 key={l}
                 onClick={() => switchLang(l)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-bold uppercase transition ${
+                className={`inline-flex min-h-11 items-center rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase transition ${
                   lang === l ? "bg-sky-400/15 text-sky-300" : "text-slate-400 hover:text-slate-200"
                 }`}
                 aria-pressed={lang === l}
@@ -330,7 +337,7 @@ export function SiteHeader({
           >
             {(["main", "tools"] as const).map((g) => (
               <div key={g}>
-                <p className="px-3 pb-1 pt-2 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-slate-600">
+                <p className="px-3 pb-1 pt-2 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-slate-300">
                   {t(lang, g === "main" ? "navGroupMain" : "navGroupTools")}
                 </p>
                 {NAV_SECTIONS.filter((item) => item.group === g).map((item) => (

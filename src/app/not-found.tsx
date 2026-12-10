@@ -104,32 +104,32 @@ export default function NotFound() {
             <h1 className="font-display mt-2 text-lg font-semibold text-white/90 sm:text-xl">
               Страница не найдена
             </h1>
-            <p className="mt-0.5 text-xs text-white/45">Page not found</p>
+            <p className="mt-0.5 text-xs text-white/60">Page not found</p>
 
             {/* live game stats + world record - hidden until the first hit
                 wakes the game up (the easter egg stays undiscovered) */}
             <div data-nf-game-ui style={{ display: "none" }} className="nf-game-ui mx-auto mt-4 w-full">
               <div className="mx-auto grid w-full max-w-md grid-cols-4 gap-2 font-mono">
               <div className="rounded-xl border border-white/5 bg-white/[0.03] px-1 py-2">
-                <div className="text-[9px] tracking-widest text-slate-500">БАГОВ</div>
+                <div className="text-[9px] tracking-widest text-slate-300">БАГОВ</div>
                 <div className="mt-0.5 text-[15px] font-bold text-emerald-400" data-nf-stat="kills">
                   0
                 </div>
               </div>
               <div className="rounded-xl border border-white/5 bg-white/[0.03] px-1 py-2">
-                <div className="text-[9px] tracking-widest text-slate-500">РЕКОРД</div>
+                <div className="text-[9px] tracking-widest text-slate-300">РЕКОРД</div>
                 <div className="mt-0.5 text-[15px] font-bold text-sky-400" data-nf-stat="best">
                   0
                 </div>
               </div>
               <div className="rounded-xl border border-white/5 bg-white/[0.03] px-1 py-2">
-                <div className="text-[9px] tracking-widest text-slate-500">ВСЕГО</div>
+                <div className="text-[9px] tracking-widest text-slate-300">ВСЕГО</div>
                 <div className="mt-0.5 text-[15px] font-bold text-violet-400" data-nf-stat="total">
                   0
                 </div>
               </div>
               <div className="rounded-xl border border-white/5 bg-white/[0.03] px-1 py-2">
-                <div className="text-[9px] tracking-widest text-slate-500">ВОЛНА</div>
+                <div className="text-[9px] tracking-widest text-slate-300">ВОЛНА</div>
                 <div className="mt-0.5 text-[15px] font-bold text-amber-300" data-nf-stat="wave">
                   1
                 </div>
@@ -143,12 +143,12 @@ export default function NotFound() {
                 style={{ display: "none" }}
                 className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 font-mono text-[10px] font-bold tracking-widest text-emerald-300"
               >
-                🛡️ ЩИТ АКТИВЕН
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> ЩИТ АКТИВЕН
               </span>
             </div>
 
             {/* de-personalized all-time record - the competition between players */}
-            <p className="mt-1.5 font-mono text-[10px] tracking-widest text-slate-500">
+            <p className="mt-1.5 font-mono text-[10px] tracking-widest text-slate-300">
               РЕКОРД ВСЕХ ИГРОКОВ:{" "}
               <span data-nf-world className="font-bold text-slate-300">
                 —
@@ -159,7 +159,7 @@ export default function NotFound() {
             <p data-nf-desc-neutral className="mx-auto mt-3.5 max-w-md text-[13px] leading-relaxed text-white/55">
               Такой страницы нет - но сканер работает в штатном режиме.
             </p>
-            <p data-nf-desc-neutral className="mx-auto mt-0.5 max-w-md text-[11px] leading-relaxed text-white/35">
+            <p data-nf-desc-neutral className="mx-auto mt-0.5 max-w-md text-[11px] leading-relaxed text-white/60">
               This page doesn&apos;t exist - but the scanner is up and running.
             </p>
             <p
@@ -173,7 +173,7 @@ export default function NotFound() {
             <p
               data-nf-desc-game
               style={{ display: "none" }}
-              className="mx-auto mt-0.5 max-w-md text-[11px] leading-relaxed text-white/35"
+              className="mx-auto mt-0.5 max-w-md text-[11px] leading-relaxed text-white/60"
             >
               Squash the bugs before they eat the page. Drag the power-ups
               wherever you need them.

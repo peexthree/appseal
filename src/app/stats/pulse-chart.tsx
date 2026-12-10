@@ -108,7 +108,7 @@ export function PulseChart({
           );
         })}
       </div>
-      <div className="mt-1.5 flex justify-between font-mono text-[9px] text-slate-600">
+      <div className="mt-1.5 flex justify-between font-mono text-[10px] text-slate-300">
         {range === "24h" ? (
           <>
             <span>{d(lang, "h24")}</span>

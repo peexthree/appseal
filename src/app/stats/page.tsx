@@ -516,7 +516,7 @@ export default async function StatsPage() {
             </span>
           ) : null}
           {s.panel.missing > 0 ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-400">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/70 px-2.5 py-0.5 text-[11px] font-bold text-slate-300">
               <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
               {t("runNewBadge")}
             </span>
@@ -553,7 +553,7 @@ export default async function StatsPage() {
           )}
         </p>
         {s.panel.missing > 0 ? (
-          <p className="mt-2 max-w-2xl text-sm font-medium text-amber-300/90">
+          <p className="mt-2 max-w-2xl text-sm font-medium text-slate-300">
             {t("runNewNote")
               .replace("{done}", numFmt.format(v.heroCount))
               .replace("{total}", numFmt.format(s.panel.total))
@@ -599,7 +599,7 @@ export default async function StatsPage() {
                 <div key={c.l} className="appseal-glass-card rounded-2xl p-5">
                   <div className={`font-display text-3xl font-extrabold ${c.c}`}>{c.v}</div>
                   <div className="mt-1 text-xs leading-snug text-slate-500">{c.l}</div>
-                  {"sub" in c && c.sub ? <div className="mt-0.5 text-[11px] text-slate-600">{c.sub}</div> : null}
+                  {"sub" in c && c.sub ? <div className="mt-0.5 text-[11px] text-slate-400">{c.sub}</div> : null}
                 </div>
               ))}
             </div>
@@ -633,7 +633,7 @@ export default async function StatsPage() {
                   </div>
                 ))}
               </div>
-              <p className="mt-3 text-xs text-slate-600">
+              <p className="mt-3 text-xs text-slate-400">
                 {t("scaleNote")}
               </p>
             </section>
@@ -648,17 +648,32 @@ export default async function StatsPage() {
                   {live.hist.map((b) => {
                     const max = Math.max(...live.hist.map((x) => x.count), 1);
                     const isLast = b.to >= 100;
+                    // bars colored by grade band (GRADE_META colors/thresholds
+                    // in lib/scanner/grade.ts), keyed on the bucket start:
+                    // 100 = A+, 90 = A, 70-80 = B, 50-60 = C, 30-40 = D, 0-20 = E
+                    const barColor =
+                      b.from >= 96
+                        ? "bg-[#C084FC]"
+                        : b.from >= 85
+                          ? "bg-[#34D399]"
+                          : b.from >= 70
+                            ? "bg-[#38BDF8]"
+                            : b.from >= 50
+                              ? "bg-[#FBBF24]"
+                              : b.from >= 25
+                                ? "bg-[#FB923C]"
+                                : "bg-[#F87171]";
                     return (
                       <div key={b.from} className="group flex h-full flex-1 flex-col justify-end" title={`${b.from}-${isLast ? 100 : b.to}: ${b.count}`}>
                         <div
-                          className={`rounded-t-md transition-colors group-hover:bg-sky-300 ${b.from >= 90 ? "bg-[#34D399]/70" : "bg-sky-400/50"}`}
+                          className={`rounded-t-md transition-opacity hover:opacity-80 ${barColor}`}
                           style={{ height: `${Math.max((b.count * 100) / max, b.count ? 3 : 0)}%` }}
                         />
                       </div>
                     );
                   })}
                 </div>
-                <div className="mt-1.5 flex gap-1.5 font-mono text-[9px] text-slate-600">
+                <div className="mt-1.5 flex gap-1.5 font-mono text-[9px] text-slate-400">
                   {live.hist.map((b) => (
                     <span key={b.from} className="flex-1 text-center">
                       {b.from}
@@ -683,12 +698,12 @@ export default async function StatsPage() {
                     return (
                       <li key={f.id} className="flex items-center gap-3">
                         <span
-                          className="w-56 shrink-0 truncate text-sm text-slate-300 sm:w-72"
+                          className="w-28 shrink-0 whitespace-normal leading-tight text-sm text-slate-300 sm:w-72 sm:truncate"
                           title={lang === "en" ? FAIL_TITLES_EN[f.id] ?? f.title : f.title}
                         >
                           {lang === "en" ? FAIL_TITLES_EN[f.id] ?? f.title : f.title}
                         </span>
-                        <div className="flex h-5 flex-1 gap-px">
+                        <div className="flex h-5 min-w-0 flex-1 gap-px">
                           {miss > 0 ? (
                             <>
                               <div className="rounded-l-md bg-[#F87171]" style={{ width: `${barShare(f.failPct, maxMiss)}%` }} />
@@ -767,7 +782,7 @@ export default async function StatsPage() {
                   >
                     <span className="flex flex-1 flex-col gap-0.5">
                       <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-200">
-                        <span className={`font-mono text-xs ${i === 0 ? "text-amber-400" : "text-slate-600"}`}>
+                        <span className={`font-mono text-xs ${i === 0 ? "text-amber-400" : "text-slate-400"}`}>
                           {i + 1}.
                         </span>
                         <Link
@@ -813,7 +828,7 @@ export default async function StatsPage() {
                           className={`flex items-center gap-3 px-5 py-3 ${i < topWeek.length - 1 ? "border-b border-slate-800/60" : ""}`}
                         >
                           <span
-                            className={`w-10 shrink-0 font-mono text-xs ${i === 0 ? "text-amber-400" : "text-slate-600"}`}
+                            className={`w-10 shrink-0 font-mono text-xs ${i === 0 ? "text-amber-400" : "text-slate-400"}`}
                           >
                             {i + 1}.
                           </span>
@@ -924,17 +939,17 @@ export default async function StatsPage() {
               </div>
             </section>
 
-            <p className="mt-10 text-xs leading-relaxed text-slate-600">
+            <p className="mt-10 text-xs leading-relaxed text-slate-400">
               {v.isLive ? (
                 <>
                   {t("footLiveA")}{dateFmt.format(new Date(s.generatedAt))}{t("footScanner")}
-                  <Link href="/bot" className="underline hover:text-slate-400">/bot</Link>
+                  <Link href="/bot" className="underline hover:text-slate-300">/bot</Link>
                   {t("footOptout")}
                 </>
               ) : (
                 <>
                   {t("srcNote")}{dateFmt.format(new Date(s.generatedAt))}{t("footScanner")}
-                  <Link href="/bot" className="underline hover:text-slate-400">/bot</Link>
+                  <Link href="/bot" className="underline hover:text-slate-300">/bot</Link>
                   {t("footOptout")}
                 </>
               )}
