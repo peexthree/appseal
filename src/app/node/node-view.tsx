@@ -478,7 +478,7 @@ export function NodeView() {
                     ? "Вставьте конфиг с вашим Bearer-ключом в Cursor или Windsurf (для Claude Desktop нужен мост mcp-remote — бот пришлёт готовый конфиг):"
                     : "Paste this config with your Bearer API key into Cursor or Windsurf (Claude Desktop uses the mcp-remote bridge — the bot sends the ready config):"}
                 </p>
-                <CopyCode code={API_KEY_CONFIG_JSON} label="JSON" />
+                <CopyCode code={API_KEY_CONFIG_JSON} label="JSON" copiedLabel={lang === "ru" ? "Скопировано" : "Copied"} />
               </div>
               <pre className="mt-3 overflow-x-auto rounded-lg border border-slate-800 bg-[#070b13] p-4 font-mono text-xs text-slate-200">
                 <code>{API_KEY_CONFIG_JSON}</code>
@@ -492,7 +492,7 @@ export function NodeView() {
                     ? "Поток x402 v2: POST /mcp → 402 → подпись EIP-3009 USDC в сети eip155:8453 → повторный запрос:"
                     : "x402 v2 flow: POST /mcp → 402 → EIP-3009 USDC signature on Base (eip155:8453) → retry:"}
                 </p>
-                <CopyCode code={X402_FETCH_SNIPPET} label="TypeScript" />
+                <CopyCode code={X402_FETCH_SNIPPET} label="TypeScript" copiedLabel={lang === "ru" ? "Скопировано" : "Copied"} />
               </div>
               <pre className="mt-3 overflow-x-auto rounded-lg border border-slate-800 bg-[#070b13] p-4 font-mono text-xs text-slate-200">
                 <code>{X402_FETCH_SNIPPET}</code>
@@ -659,7 +659,7 @@ export function NodeView() {
                   : "Formatted for autonomous agents and LLM crawlers (WebFetch, Perplexity, ChatGPT Search)."}
               </p>
             </div>
-            <CopyCode code={AGENT_SPEC} label="Spec" />
+            <CopyCode code={AGENT_SPEC} label="Spec" copiedLabel={lang === "ru" ? "Скопировано" : "Copied"} />
           </div>
 
           <pre className="mt-4 overflow-x-auto rounded-lg border border-slate-800 bg-[#070b13] p-4 font-mono text-xs leading-relaxed text-sky-100">

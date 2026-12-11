@@ -9,6 +9,7 @@ import { canonicalHost, dedupeRegistry, isReferenceSite, platformBucketOf, PLATF
 import { gradeMovementRows } from "@/lib/db";
 import { pageLang } from "@/lib/lang-server";
 import { PulseChart } from "./pulse-chart";
+import { Odometer } from "@/components/bits/Odometer";
 import {
   avgMedianFromHistogram,
   barShare,
@@ -524,9 +525,11 @@ export default async function StatsPage() {
         </div>
         <h1 className="mt-3 font-display text-3xl font-extrabold leading-tight sm:text-4xl">
           {t("h1a")}{" "}
-          <span className="bg-gradient-to-r from-sky-400 via-emerald-400 to-emerald-300 bg-clip-text text-transparent">
-            {numFmt.format(v.heroCount)}
-          </span>{" "}
+          <Odometer
+            value={v.heroCount}
+            locale={lang === "en" ? "en-US" : "ru-RU"}
+            className="text-emerald-300"
+          />{" "}
           {t("h1b")}
         </h1>
         {v.deadCount > 0 || v.queuedCount > 0 ? (
@@ -591,13 +594,19 @@ export default async function StatsPage() {
           <>
             <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
-                { v: numFmt.format(v.liveHosts), l: t("stat1"), c: "text-emerald-400" },
-                { v: numFmt.format(v.deadCount), l: t("stat2"), c: "text-[#F87171]" },
+                { v: numFmt.format(v.liveHosts), n: v.liveHosts, l: t("stat1"), c: "text-emerald-400" },
+                { v: numFmt.format(v.deadCount), n: v.deadCount, l: t("stat2"), c: "text-[#F87171]" },
                 { v: `${v.avg}`, l: t("stat3"), sub: `${t("statMedian")}: ${v.median}`, c: "text-slate-100" },
-                { v: `${v.gradeACount}`, l: t("stat4"), c: "text-[#C084FC]" },
+                { v: `${v.gradeACount}`, n: v.gradeACount, l: t("stat4"), c: "text-[#C084FC]" },
               ].map((c) => (
                 <div key={c.l} className="appseal-glass-card rounded-2xl p-5">
-                  <div className={`font-display text-3xl font-extrabold ${c.c}`}>{c.v}</div>
+                  <div className={`font-display text-3xl font-extrabold ${c.c}`}>
+                    {"n" in c && typeof c.n === "number" ? (
+                      <Odometer value={c.n} locale={lang === "en" ? "en-US" : "ru-RU"} />
+                    ) : (
+                      c.v
+                    )}
+                  </div>
                   <div className="mt-1 text-xs leading-snug text-slate-500">{c.l}</div>
                   {"sub" in c && c.sub ? <div className="mt-0.5 text-[11px] text-slate-400">{c.sub}</div> : null}
                 </div>

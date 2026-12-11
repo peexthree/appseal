@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import { track } from "@vercel/analytics";
 import { ymGoal } from "@/components/yandex-metrika";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import type { Lang, ScanResult, Grade } from "@/lib/scanner/types";
 import { CATEGORY_META } from "@/lib/scanner/types";
 import { GRADE_META, getTrophyPath } from "@/lib/scanner/grade";
@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Reveal } from "@/components/reveal";
 import { SectionHead } from "@/components/section-head";
 import { Stat } from "@/components/stat";
+import { Odometer } from "@/components/bits/Odometer";
+import { ScanStepProgress } from "@/components/scan-step-progress";
 import { ShieldHeaders, Zap, FileCheck2, KeyRound, ShieldAlert, Lock, Activity, Sparkles, ArrowRight, ArrowUp, Globe, Check, Copy, Send, ChevronDown, Scale, CodeXml, GitBranch } from "@/components/icons/appseal-icons";
 import { SiteHeader } from "@/components/site-header";
 // React Bits preview (local only, not committed to prod decision yet)
@@ -75,6 +77,16 @@ function BackdropVideo({ src, className }: { src: string; className?: string }) 
     />
   );
 }
+
+/** live-scan step ranges in overall-progress percent - the category tiles,
+ * the segmented step track and the check-off morph all read this one table */
+const SCAN_STEPS = [
+  { key: "secrets" as const, from: 8, to: 30, Icon: KeyRound },
+  { key: "headers" as const, from: 30, to: 50, Icon: ShieldHeaders },
+  { key: "admin" as const, from: 50, to: 68, Icon: Lock },
+  { key: "liveness" as const, from: 68, to: 86, Icon: Activity },
+  { key: "trust" as const, from: 86, to: 100, Icon: Sparkles },
+];
 
 /** exact check counts per category - from the engine, demo scan = 125 total */
 const CHECK_CATEGORIES = [
@@ -380,6 +392,7 @@ export function ScannerPage({
   const [focusHold, setFocusHold] = useState(false);
   const [cycleSeed, setCycleSeed] = useState(0);
   const cycleHold = hoverHold || focusHold;
+  const scanReduceMotion = useReducedMotion();
   const [caseCopied, setCaseCopied] = useState(false);
   const [caseIdx, setCaseIdx] = useState(0);
   const [casePaused, setCasePaused] = useState(false);
@@ -1145,14 +1158,11 @@ export function ScannerPage({
               {/* live radar: categories click through as the scan advances -
                   all five of them, trust included (the differentiator the
                   copy promises) */}
-              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                {[
-                  { key: "secrets" as const, from: 8, to: 30, Icon: KeyRound },
-                  { key: "headers" as const, from: 30, to: 50, Icon: ShieldHeaders },
-                  { key: "admin" as const, from: 50, to: 68, Icon: Lock },
-                  { key: "liveness" as const, from: 68, to: 86, Icon: Activity },
-                  { key: "trust" as const, from: 86, to: 100, Icon: Sparkles },
-                ].map((c) => {
+              <div className="mt-5">
+                <ScanStepProgress progress={scan?.progress ?? 0} steps={SCAN_STEPS} />
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {SCAN_STEPS.map((c) => {
                   const p = scan?.progress ?? 0;
                   const state = p >= c.to ? "done" : p >= c.from ? "active" : "wait";
                   return (
@@ -1166,7 +1176,25 @@ export function ScannerPage({
                       aria-label={CATEGORY_META[c.key].title[lang]}
                     >
                       <span className={state === "done" ? "text-emerald-400" : state === "active" ? "text-sky-400 appseal-pulse" : "text-slate-400"}>
-                        <c.Icon size={14} radarState={state} />
+                        {state === "done" ? (
+                          /* the step checks itself off: the tick draws in
+                             once the category completes (static for
+                             reduced-motion users) */
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+                            <motion.path
+                              d="M4 12.5l5 5L20 6.5"
+                              stroke="currentColor"
+                              strokeWidth="3"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              initial={{ pathLength: scanReduceMotion ? 1 : 0 }}
+                              animate={{ pathLength: 1 }}
+                              transition={{ duration: 0.35, ease: "easeOut" }}
+                            />
+                          </svg>
+                        ) : (
+                          <c.Icon size={14} radarState={state} />
+                        )}
                       </span>
                       <span className={`truncate text-[11px] font-semibold ${state === "wait" ? "text-slate-400" : "text-slate-200"}`}>
                         {CATEGORY_META[c.key].title[lang]}
@@ -1273,13 +1301,26 @@ export function ScannerPage({
                 <Reveal key={s.label} delay={i * 0.08} className="h-full">
                   <div className="appseal-card h-full rounded-2xl p-6 text-center">
                     <p className="font-display text-5xl font-extrabold">
-                      <Stat
-                        value={value}
-                        suffix={s.suffix}
-                        decimals={s.decimals}
-                        delay={0.1 + i * 0.1}
-                        className="appseal-gradient-text"
-                      />
+                      {s.label === "stat1" ? (
+                        /* the live hosts counter rolls like an odometer;
+                           the two snapshot percentages keep the count-up Stat.
+                           Solid sky here, not appseal-gradient-text: a
+                           background-clip gradient does not paint through
+                           the odometer's overflow-hidden digit columns */
+                        <Odometer
+                          value={value}
+                          locale={lang === "en" ? "en-US" : "ru-RU"}
+                          className="text-sky-400 tabular-nums"
+                        />
+                      ) : (
+                        <Stat
+                          value={value}
+                          suffix={s.suffix}
+                          decimals={s.decimals}
+                          delay={0.1 + i * 0.1}
+                          className="appseal-gradient-text"
+                        />
+                      )}
                     </p>
                     {/* live dot by the caption: the numbers read as a live feed,
                         not a static screenshot */}

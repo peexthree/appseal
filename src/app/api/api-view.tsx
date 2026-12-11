@@ -90,6 +90,7 @@ const D = {
   badgeVariantsCta: { ru: "странице CI-гейта →", en: "CI gate page →" },
   badgeVariantsB: { ru: "варианты бейджа", en: "badge variants" },
   copyPlain: { ru: "Скопировать", en: "Copy" },
+  copied: { ru: "Скопировано", en: "Copied" },
   ctaA: {
     ru: "Домена нет в ответе? ",
     en: "The domain is not in the response? ",
@@ -131,7 +132,7 @@ export function ApiView() {
         <div className="mt-4 rounded-2xl appseal-glass-card p-5">
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-xs font-bold text-slate-400">{t("request")}</span>
-            <CopyCode code={CURL} label={t("copyCurl")} />
+            <CopyCode code={CURL} label={t("copyCurl")} copiedLabel={t("copied")} />
           </div>
           <pre className="mt-3 overflow-x-auto rounded-xl border border-slate-800 bg-[#090d16] p-4 font-mono text-[11px] leading-relaxed text-slate-300">
             {CURL}
@@ -141,7 +142,7 @@ export function ApiView() {
         <div className="mt-4 rounded-2xl appseal-glass-card p-5">
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-xs font-bold text-slate-400">{t("response")}</span>
-            <CopyCode code={RESPONSE} label={t("copyResponse")} />
+            <CopyCode code={RESPONSE} label={t("copyResponse")} copiedLabel={t("copied")} />
           </div>
           <pre className="mt-3 overflow-x-auto rounded-xl border border-slate-800 bg-[#090d16] p-4 font-mono text-[11px] leading-relaxed text-slate-300">
             {RESPONSE}
@@ -173,7 +174,7 @@ export function ApiView() {
         <div className="mt-3 rounded-2xl appseal-glass-card p-5">
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-xs font-bold text-slate-400">fetch</span>
-            <CopyCode code={FETCH_JS} label={t("copyCode")} />
+            <CopyCode code={FETCH_JS} label={t("copyCode")} copiedLabel={t("copied")} />
           </div>
           <pre className="mt-3 overflow-x-auto rounded-xl border border-slate-800 bg-[#090d16] p-4 font-mono text-[11px] leading-relaxed text-slate-300">
             {FETCH_JS}
@@ -189,7 +190,7 @@ export function ApiView() {
         <div className="mt-3 rounded-2xl appseal-glass-card p-5">
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-xs font-bold text-slate-400">{t("tokenScanTitle")}</span>
-            <CopyCode code={TOKEN_CURL} label={t("copyCurl")} />
+            <CopyCode code={TOKEN_CURL} label={t("copyCurl")} copiedLabel={t("copied")} />
           </div>
           <pre className="mt-3 overflow-x-auto rounded-xl border border-slate-800 bg-[#090d16] p-4 font-mono text-[11px] leading-relaxed text-slate-300">
             {TOKEN_CURL}
@@ -208,7 +209,7 @@ export function ApiView() {
         <div className="mt-3 rounded-2xl appseal-glass-card p-5">
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-xs font-bold text-slate-400">HTML</span>
-            <CopyCode code={BADGE_IMG} label={t("copyHtml")} />
+            <CopyCode code={BADGE_IMG} label={t("copyHtml")} copiedLabel={t("copied")} />
           </div>
           <pre className="mt-3 overflow-x-auto rounded-xl border border-slate-800 bg-[#090d16] p-4 font-mono text-[11px] leading-relaxed text-slate-300">
             {BADGE_IMG}
@@ -227,7 +228,7 @@ export function ApiView() {
         <div className="mt-3 rounded-2xl appseal-glass-card p-5">
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-xs font-bold text-slate-400">{t("badgeVariantsB")}</span>
-            <CopyCode code={BADGE_TROPHY} label={t("copyPlain")} />
+            <CopyCode code={BADGE_TROPHY} label={t("copyPlain")} copiedLabel={t("copied")} />
           </div>
           <pre className="mt-3 overflow-x-auto rounded-xl border border-slate-800 bg-[#090d16] p-4 font-mono text-[11px] leading-relaxed text-slate-300">
             {BADGE_TROPHY}

@@ -82,6 +82,7 @@ const D = {
     en: "The badge is bound to the domain and always shows the current grade - it refreshes itself after every scan, including from CI:",
   },
   copyBadge: { ru: "Скопировать бейдж", en: "Copy badge" },
+  copied: { ru: "Скопировано", en: "Copied" },
   cta: {
     ru: "Класс просел в CI? Самые частые провалы - заголовки. Чинятся одним конфигом: ",
     en: "Grade dropped in CI? The most common gaps are headers. Fixable with one config: ",
@@ -130,7 +131,7 @@ export function CiView() {
         <div className="mt-3 rounded-2xl appseal-glass-card p-5">
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-xs font-bold text-slate-400">appseal.yml</span>
-            <CopyCode code={CI_YAML} label={t("copyWorkflow")} />
+            <CopyCode code={CI_YAML} label={t("copyWorkflow")} copiedLabel={t("copied")} />
           </div>
           <pre className="mt-3 overflow-x-auto rounded-xl border border-slate-800 bg-[#090d16] p-4 font-mono text-[11px] leading-relaxed text-slate-300">
             {CI_YAML}
@@ -146,7 +147,7 @@ export function CiView() {
         <div className="mt-3 rounded-2xl appseal-glass-card p-5">
           <div className="flex items-center justify-between gap-3">
             <span className="font-mono text-xs font-bold text-slate-400">README.md</span>
-            <CopyCode code={badgeMd} label={t("copyBadge")} />
+            <CopyCode code={badgeMd} label={t("copyBadge")} copiedLabel={t("copied")} />
           </div>
           <pre className="mt-3 overflow-x-auto rounded-xl border border-slate-800 bg-[#090d16] p-4 font-mono text-[11px] leading-relaxed text-slate-300">
             {badgeMd}
