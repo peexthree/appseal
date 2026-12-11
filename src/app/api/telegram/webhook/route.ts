@@ -26,7 +26,7 @@ import {
   FREE_WATCH_ZSET,
   parseWatchHosts,
 } from "@/lib/watch";
-import { answerCallbackQuery, sendChatAction, sendTelegramMessage } from "@/lib/telegram";
+import { answerCallbackQuery, sendChatAction, sendTelegramMessage, sendTelegramPhoto } from "@/lib/telegram";
 import { secretsMatch } from "@/lib/sec";
 import {
   BotLang,
@@ -443,17 +443,7 @@ export async function POST(req: NextRequest) {
       const provider = step.intent.provider;
       const nodePack = step.intent.nodePack;
       const kind = nodePack === 15 ? "node15" : "node5";
-      const botToken = process.env.TELEGRAM_BOT_TOKEN;
-      if (botToken) {
-        const photoUrl = `https://appseal.online/images/covers/node-pack-${nodePack}.jpg`;
-        try {
-          await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: chatId, photo: photoUrl }),
-          });
-        } catch {}
-      }
+      await sendTelegramPhoto(chatId, `https://appseal.online/images/covers/node-pack-${nodePack}.jpg`);
       try {
         const url = await createPurchase(provider, "", step.intent.email, nonce, kind, chatId, undefined, step.lang);
         const paidState: BotState = { ...step.state, provider, nonce };
@@ -482,17 +472,10 @@ export async function POST(req: NextRequest) {
       const nonce = `tg-${randomUUID()}`;
       const provider = step.intent.provider;
       const plan: BotPlan = step.intent.plan === "pro" ? "pro" : "launch";
-      const botToken = process.env.TELEGRAM_BOT_TOKEN;
-      if (botToken) {
-        const cover = plan === "pro" ? "pro-pass.jpg" : "launch-pass.jpg";
-        try {
-          await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: chatId, photo: `https://appseal.online/images/covers/${cover}` }),
-          });
-        } catch {}
-      }
+      await sendTelegramPhoto(
+        chatId,
+        `https://appseal.online/images/covers/${plan === "pro" ? "pro-pass.jpg" : "launch-pass.jpg"}`,
+      );
       try {
         const url = await createPurchase(provider, step.intent.host, step.intent.email, nonce, undefined, undefined, plan);
         const paidState: BotState = { ...step.state, provider, host: step.intent.host, nonce };
@@ -521,16 +504,7 @@ export async function POST(req: NextRequest) {
       typing(chatId);
       const nonce = `tg-${randomUUID()}`;
       const provider = step.intent.provider;
-      const botToken = process.env.TELEGRAM_BOT_TOKEN;
-      if (botToken) {
-        try {
-          await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: chatId, photo: "https://appseal.online/images/covers/agency-pack.jpg" }),
-          });
-        } catch {}
-      }
+      await sendTelegramPhoto(chatId, "https://appseal.online/images/covers/agency-pack.jpg");
       try {
         const url = await createPurchase(provider, "", step.intent.email, nonce, "lpack", chatId);
         const paidState: BotState = { ...step.state, provider, nonce };

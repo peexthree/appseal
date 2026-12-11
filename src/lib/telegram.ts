@@ -101,6 +101,41 @@ export async function sendChatAction(chatId: string, action = "typing"): Promise
   });
 }
 
+/** Send a photo by public URL (the pass/node-pack covers under
+ *  appseal.online/images). Same pinned-host transport as the helpers above;
+ *  the photo URL itself is only a JSON field - Telegram fetches it, we
+ *  never request it server-side. Best-effort, mirrors the inline
+ *  sendPhoto calls this replaces in the webhook. */
+export async function sendTelegramPhoto(chatId: string, photo: string): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token || !chatId) return false;
+  const body = JSON.stringify({ chat_id: chatId, photo });
+  return new Promise((resolve) => {
+    const req = request(
+      {
+        host: "api.telegram.org",
+        method: "POST",
+        path: `/bot${token}/sendPhoto`,
+        timeout: 10000,
+        headers: {
+          "content-type": "application/json",
+          "content-length": Buffer.byteLength(body).toString(),
+        },
+      },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode === 200);
+      },
+    );
+    req.on("timeout", () => {
+      req.destroy();
+      resolve(false);
+    });
+    req.on("error", () => resolve(false));
+    req.end(body);
+  });
+}
+
 /** Acknowledge an inline-button press (stops the loading spinner on the
  *  client). An optional text pops a small toast above the button - feedback
  *  like "Принято ✅" or "Проверяю…" without a full message. Best-effort. */
