@@ -6,7 +6,7 @@ import { ShieldCheck } from "@/components/icons/appseal-icons";
 import statsData from "@/data/stats-harvest.json";
 import { getRegistryEntriesCached, redisConfig, redisPipeline, STATS_HOUR_PREFIX, STATS_DAY_PREFIX } from "@/lib/scanner/store";
 import { canonicalHost, dedupeRegistry, isReferenceSite, platformBucketOf, PLATFORM_LABELS, type PlatformKey, type RegistryEntry } from "@/lib/registry";
-import { gradeMovementRows } from "@/lib/db";
+import { gradeMovementRows, getStatsFromDb } from "@/lib/db";
 import { pageLang } from "@/lib/lang-server";
 import { PulseChart } from "./pulse-chart";
 import { Odometer } from "@/components/bits/Odometer";
@@ -330,7 +330,33 @@ export default async function StatsPage() {
   const numFmt = new Intl.NumberFormat(lang === "en" ? "en-US" : "ru-RU");
   const dateFmt = new Intl.DateTimeFormat(lang === "en" ? "en-US" : "ru-RU", { day: "numeric", month: "long", year: "numeric" });
 
-  const live = await readLiveStats();
+  const [redisLive, dbStats] = await Promise.all([readLiveStats(), getStatsFromDb()]);
+  // If Redis was reset/recreated and has fewer scans than Supabase Postgres,
+  // hydrate totals, grades, scores, and pulse straight from Postgres so /stats
+  // never drops back to 0/2 scans.
+  const live: LiveStats | null = (() => {
+    if (dbStats && (!redisLive || dbStats.scans > redisLive.scans)) {
+      const { avg, median } = avgMedianFromHistogram(dbStats.scoresFlat);
+      return {
+        scans: dbStats.scans,
+        sites: dbStats.sites,
+        gradeRows: gradeRowsFromCounts(dbStats.grades),
+        gradeACount: (dbStats.grades.get("A+") ?? 0) + (dbStats.grades.get("A") ?? 0),
+        avg,
+        median,
+        topFails: redisLive && redisLive.scans >= 50 ? redisLive.topFails : [],
+        checks24h: dbStats.hours.reduce((acc, n) => acc + n, 0),
+        hist: bucketHistogram(dbStats.scoresFlat),
+        hours: dbStats.hours,
+        days: dbStats.days30.slice(-7),
+        days30: dbStats.days30,
+        catRows: redisLive && redisLive.scans >= 50 ? redisLive.catRows : [],
+        failPairs: redisLive && redisLive.scans >= 50 ? redisLive.failPairs : new Map(),
+        warnPairs: redisLive && redisLive.scans >= 50 ? redisLive.warnPairs : new Map(),
+      };
+    }
+    return redisLive;
+  })();
   const s = statsData;
   // top-misses need the seeded check counters: without them fall back to the
   // static mass-run snapshot instead of an empty section

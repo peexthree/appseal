@@ -392,6 +392,103 @@ export async function getLiveTotalsFromDb(): Promise<{ scans: number; hosts: num
   }
 }
 
+export interface DbLiveStats {
+  scans: number;
+  sites: number;
+  grades: Map<string, number>;
+  scoresFlat: string[];
+  hours: number[];
+  days30: number[];
+}
+
+/**
+ * Full /stats aggregates from Supabase Postgres (totals, grade distribution,
+ * score histogram, 24h & 30d activity pulse). Keeps /stats accurate even if
+ * Upstash Redis is wiped or recreated.
+ */
+export async function getStatsFromDb(): Promise<DbLiveStats | null> {
+  const sql = db();
+  if (!sql) return null;
+  try {
+    await ensureSchema(sql);
+    const [totalsRows, gradeRows, scoreRows, hourRows, dayRows] = await Promise.all([
+      sql`
+        select count(*)::int as scans, count(distinct host)::int as sites
+        from scans
+        where is_public and grade is not null
+      `,
+      sql`
+        select grade, count(*)::int as cnt
+        from scans
+        where is_public and grade is not null
+        group by grade
+      `,
+      sql`
+        select score, count(*)::int as cnt
+        from scans
+        where is_public and grade is not null and score between 0 and 100
+        group by score
+      `,
+      sql`
+        select date_trunc('hour', finished_at at time zone 'UTC') as bucket, count(*)::int as cnt
+        from scans
+        where is_public and grade is not null and finished_at >= now() - interval '24 hours'
+        group by 1
+      `,
+      sql`
+        select date_trunc('day', finished_at at time zone 'UTC') as bucket, count(*)::int as cnt
+        from scans
+        where is_public and grade is not null and finished_at >= now() - interval '30 days'
+        group by 1
+      `,
+    ]);
+
+    const t = totalsRows[0];
+    const scans = Number(t?.scans) || 0;
+    const sites = Number(t?.sites) || 0;
+    if (scans <= 0) return null;
+
+    const grades = new Map<string, number>();
+    for (const r of gradeRows) {
+      if (r.grade) grades.set(String(r.grade), Number(r.cnt) || 0);
+    }
+
+    const scoresFlat: string[] = [];
+    for (const r of scoreRows) {
+      scoresFlat.push(String(r.score), String(r.cnt));
+    }
+
+    const now = new Date();
+    const hourMap = new Map<string, number>();
+    for (const r of hourRows) {
+      const d = new Date(r.bucket as string);
+      const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}-${d.getUTCHours()}`;
+      hourMap.set(key, Number(r.cnt) || 0);
+    }
+    const hours = Array.from({ length: 24 }, (_, i) => {
+      const d = new Date(now.getTime() - (23 - i) * 3600 * 1000);
+      const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}-${d.getUTCHours()}`;
+      return hourMap.get(key) ?? 0;
+    });
+
+    const dayMap = new Map<string, number>();
+    for (const r of dayRows) {
+      const d = new Date(r.bucket as string);
+      const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
+      dayMap.set(key, Number(r.cnt) || 0);
+    }
+    const days30 = Array.from({ length: 30 }, (_, i) => {
+      const d = new Date(now.getTime() - (29 - i) * 24 * 3600 * 1000);
+      const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
+      return dayMap.get(key) ?? 0;
+    });
+
+    return { scans, sites, grades, scoresFlat, hours, days30 };
+  } catch {
+    return null;
+  }
+}
+
 export interface PurchaseLedgerRow {
   paymentId: string;
   provider: "yookassa" | "lava";
