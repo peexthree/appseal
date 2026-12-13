@@ -35,7 +35,6 @@ const DDL_STATEMENTS = [
      finished_at timestamptz not null default now()
    )`,
   `create index if not exists scans_host_finished_idx on scans (host, finished_at desc)`,
-  `create index if not exists scans_public_finished_idx on scans (finished_at desc) where is_public`,
   `create table if not exists purchases (
      payment_id text primary key,
      provider text not null,
@@ -301,11 +300,11 @@ export async function listRegistryFromDb(limit: number): Promise<DbRegistryRow[]
   if (!sql) return null;
   try {
     await ensureSchema(sql);
-    const cap = Math.max(1, Math.min(30000, limit));
+    // Cap to 2000 recent rows and avoid touching the TOASTed `result` JSONB
+    // column so serverless cold starts stay fast (<200ms).
+    const cap = Math.max(1, Math.min(2000, limit));
     const rows = await sql`
-      select id, host, grade, score, platform,
-             coalesce(result->>'pageDesc', result->>'pageTitle') as descr,
-             finished_at
+      select id, host, grade, score, platform, finished_at
       from scans
       where is_public and grade is not null and finished_at is not null
       order by finished_at desc
@@ -317,7 +316,6 @@ export async function listRegistryFromDb(limit: number): Promise<DbRegistryRow[]
       grade: String(r.grade),
       score: Number(r.score),
       ts: new Date(r.finished_at as string).getTime(),
-      ...(r.descr ? { desc: String(r.descr) } : {}),
       ...(r.platform ? { platform: String(r.platform) } : {}),
     }));
   } catch {
@@ -401,89 +399,104 @@ export interface DbLiveStats {
   days30: number[];
 }
 
+const STATS_DB_CACHE_MS = 10 * 60_000;
+let statsDbCache: { at: number; value: DbLiveStats | null } | null = null;
+
 /**
  * Full /stats aggregates from Supabase Postgres (totals, grade distribution,
- * score histogram, 24h & 30d activity pulse). Keeps /stats accurate even if
- * Upstash Redis is wiped or recreated.
+ * score histogram, 24h & 30d activity pulse). Cached in-process for 10 min
+ * and bounded with a 4s timeout so /stats never hangs on cold starts.
  */
 export async function getStatsFromDb(): Promise<DbLiveStats | null> {
+  if (statsDbCache && Date.now() - statsDbCache.at < STATS_DB_CACHE_MS) {
+    return statsDbCache.value;
+  }
   const sql = db();
   if (!sql) return null;
   try {
     await ensureSchema(sql);
-    const [totalsRows, gradeRows, scoreRows, hourRows, dayRows] = await Promise.all([
-      sql`
-        select count(*)::int as scans, count(distinct host)::int as sites
-        from scans
-        where is_public and grade is not null
-      `,
-      sql`
-        select grade, count(*)::int as cnt
-        from scans
-        where is_public and grade is not null
-        group by grade
-      `,
-      sql`
-        select score, count(*)::int as cnt
-        from scans
-        where is_public and grade is not null and score between 0 and 100
-        group by score
-      `,
-      sql`
-        select date_trunc('hour', finished_at at time zone 'UTC') as bucket, count(*)::int as cnt
-        from scans
-        where is_public and grade is not null and finished_at >= now() - interval '24 hours'
-        group by 1
-      `,
-      sql`
-        select date_trunc('day', finished_at at time zone 'UTC') as bucket, count(*)::int as cnt
-        from scans
-        where is_public and grade is not null and finished_at >= now() - interval '30 days'
-        group by 1
-      `,
+    const run = async (): Promise<DbLiveStats | null> => {
+      const [totalsRows, gradeRows, scoreRows, hourRows, dayRows] = await Promise.all([
+        sql`
+          select count(*)::int as scans, count(distinct host)::int as sites
+          from scans
+          where is_public and grade is not null
+        `,
+        sql`
+          select grade, count(*)::int as cnt
+          from scans
+          where is_public and grade is not null
+          group by grade
+        `,
+        sql`
+          select score, count(*)::int as cnt
+          from scans
+          where is_public and grade is not null and score between 0 and 100
+          group by score
+        `,
+        sql`
+          select date_trunc('hour', finished_at at time zone 'UTC') as bucket, count(*)::int as cnt
+          from scans
+          where is_public and grade is not null and finished_at >= now() - interval '24 hours'
+          group by 1
+        `,
+        sql`
+          select date_trunc('day', finished_at at time zone 'UTC') as bucket, count(*)::int as cnt
+          from scans
+          where is_public and grade is not null and finished_at >= now() - interval '30 days'
+          group by 1
+        `,
+      ]);
+
+      const t = totalsRows[0];
+      const scans = Number(t?.scans) || 0;
+      const sites = Number(t?.sites) || 0;
+      if (scans <= 0) return null;
+
+      const grades = new Map<string, number>();
+      for (const r of gradeRows) {
+        if (r.grade) grades.set(String(r.grade), Number(r.cnt) || 0);
+      }
+
+      const scoresFlat: string[] = [];
+      for (const r of scoreRows) {
+        scoresFlat.push(String(r.score), String(r.cnt));
+      }
+
+      const now = new Date();
+      const hourMap = new Map<string, number>();
+      for (const r of hourRows) {
+        const d = new Date(r.bucket as string);
+        const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}-${d.getUTCHours()}`;
+        hourMap.set(key, Number(r.cnt) || 0);
+      }
+      const hours = Array.from({ length: 24 }, (_, i) => {
+        const d = new Date(now.getTime() - (23 - i) * 3600 * 1000);
+        const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}-${d.getUTCHours()}`;
+        return hourMap.get(key) ?? 0;
+      });
+
+      const dayMap = new Map<string, number>();
+      for (const r of dayRows) {
+        const d = new Date(r.bucket as string);
+        const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
+        dayMap.set(key, Number(r.cnt) || 0);
+      }
+      const days30 = Array.from({ length: 30 }, (_, i) => {
+        const d = new Date(now.getTime() - (29 - i) * 24 * 3600 * 1000);
+        const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
+        return dayMap.get(key) ?? 0;
+      });
+
+      return { scans, sites, grades, scoresFlat, hours, days30 };
+    };
+
+    const value = await Promise.race([
+      run(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
     ]);
-
-    const t = totalsRows[0];
-    const scans = Number(t?.scans) || 0;
-    const sites = Number(t?.sites) || 0;
-    if (scans <= 0) return null;
-
-    const grades = new Map<string, number>();
-    for (const r of gradeRows) {
-      if (r.grade) grades.set(String(r.grade), Number(r.cnt) || 0);
-    }
-
-    const scoresFlat: string[] = [];
-    for (const r of scoreRows) {
-      scoresFlat.push(String(r.score), String(r.cnt));
-    }
-
-    const now = new Date();
-    const hourMap = new Map<string, number>();
-    for (const r of hourRows) {
-      const d = new Date(r.bucket as string);
-      const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}-${d.getUTCHours()}`;
-      hourMap.set(key, Number(r.cnt) || 0);
-    }
-    const hours = Array.from({ length: 24 }, (_, i) => {
-      const d = new Date(now.getTime() - (23 - i) * 3600 * 1000);
-      const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}-${d.getUTCHours()}`;
-      return hourMap.get(key) ?? 0;
-    });
-
-    const dayMap = new Map<string, number>();
-    for (const r of dayRows) {
-      const d = new Date(r.bucket as string);
-      const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
-      dayMap.set(key, Number(r.cnt) || 0);
-    }
-    const days30 = Array.from({ length: 30 }, (_, i) => {
-      const d = new Date(now.getTime() - (29 - i) * 24 * 3600 * 1000);
-      const key = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
-      return dayMap.get(key) ?? 0;
-    });
-
-    return { scans, sites, grades, scoresFlat, hours, days30 };
+    if (value) statsDbCache = { at: Date.now(), value };
+    return value;
   } catch {
     return null;
   }

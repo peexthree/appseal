@@ -395,6 +395,7 @@ export async function pushRegistryEntry(entry: RegistryEntry): Promise<void> {
  *  stats card must always match /stats. */
 export async function getLiveTotals(): Promise<{ scans: number; hosts: number } | null> {
   const cfg = redisConfig();
+  let redisTotals: { scans: number; hosts: number } | null = null;
   if (cfg) {
     try {
       const [scans, hosts] = (await redisPipeline(cfg, [
@@ -403,12 +404,16 @@ export async function getLiveTotals(): Promise<{ scans: number; hosts: number } 
       ])) as [string | number | null, string | number | null];
       const s = Number(scans) || 0;
       const h = Number(hosts) || 0;
-      if (s || h) return { scans: s, hosts: h };
+      if (s || h) redisTotals = { scans: s, hosts: h };
     } catch {
       /* fall through to Postgres */
     }
   }
-  return getLiveTotalsFromDb();
+  const dbTotals = await getLiveTotalsFromDb();
+  if (dbTotals && (!redisTotals || dbTotals.scans > redisTotals.scans)) {
+    return dbTotals;
+  }
+  return redisTotals;
 }
 
 export async function getRegistryEntries(limit = REGISTRY_MAX): Promise<RegistryEntry[]> {
