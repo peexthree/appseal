@@ -199,6 +199,31 @@ export async function archiveScan(
   }
 }
 
+/** Lightweight public scan insert for batch registry ingest (no heavy result JSONB). */
+export async function archiveRegistryEntry(entry: {
+  id: string;
+  host: string;
+  score: number;
+  grade: string;
+  ts: number;
+  platform?: string;
+}): Promise<boolean> {
+  const sql = db();
+  if (!sql) return false;
+  try {
+    await ensureSchema(sql);
+    const finishedAt = new Date(entry.ts);
+    await sql`
+      insert into scans (id, host, score, grade, is_public, platform, finished_at)
+      values (${entry.id}, ${entry.host}, ${entry.score}, ${entry.grade}, true, ${entry.platform ?? null}, ${finishedAt})
+      on conflict (id) do nothing
+    `.execute();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface GradeMovementRow {
   host: string;
   grade: string;
