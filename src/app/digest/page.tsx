@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
-import { getRegistryEntries } from "@/lib/scanner/store";
+import { getRegistryEntriesCached } from "@/lib/scanner/store";
 import { buildDigest } from "@/lib/digest";
 import { DigestView, DigestFooterLinks } from "./digest-view";
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default async function DigestPage() {
-  const entries = await getRegistryEntries();
+  const entries = await getRegistryEntriesCached();
   const d = buildDigest(entries);
 
   return (

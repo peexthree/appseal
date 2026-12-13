@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { redisConfig, redis, getRegistryEntries } from "@/lib/scanner/store";
+import { redisConfig, redis, getRegistryEntriesCached, getLatestHostEntry } from "@/lib/scanner/store";
 import { buildDigest, buildDigestText } from "@/lib/digest";
 import { listPaidPasses } from "@/lib/passes";
-import { getLatestHostEntry } from "@/lib/scanner/store";
 import { sendTelegramAlert, sendTelegramMessage } from "@/lib/telegram";
 import { tickSecretOk } from "@/lib/sec";
 
@@ -84,7 +83,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ skipped: true, reason: "rate-locked" });
   }
   try {
-    const entries = await getRegistryEntries();
+    const entries = await getRegistryEntriesCached();
     const d = buildDigest(entries);
     const text = buildDigestText(d);
     const sent = await sendTelegramAlert(text);

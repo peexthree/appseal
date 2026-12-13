@@ -1,5 +1,12 @@
 import type { CheckResult, ScanResult } from "./types";
 import { REGISTRY_MAX, canonicalHost, dedupeRegistry } from "../registry";
+import {
+  isDbEnabled,
+  listRegistryFromDb,
+  getLatestHostFromDb,
+  getScanFromDb,
+  getLiveTotalsFromDb,
+} from "../db";
 import { promises as fs } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 
@@ -180,10 +187,11 @@ export async function getScan(id: string): Promise<ScanResult | null> {
   if (cfg) {
     try {
       const raw = (await redis(cfg, ["GET", KEY_PREFIX + id])) as string | null;
-      return raw ? (JSON.parse(raw) as ScanResult) : null;
+      if (raw) return JSON.parse(raw) as ScanResult;
     } catch {
-      return null;
+      /* fall through to durable Postgres archive */
     }
+    return getScanFromDb(id);
   }
   try {
     const raw = await fs.readFile(
@@ -192,8 +200,7 @@ export async function getScan(id: string): Promise<ScanResult | null> {
     );
     return JSON.parse(raw) as ScanResult;
   } catch {
-    // missing record (or the pre-hash dev layout, which is not read back)
-    return null;
+    return getScanFromDb(id);
   }
 }
 
@@ -336,9 +343,17 @@ export async function pushRegistryEntry(entry: RegistryEntry): Promise<void> {
     if (cfg) {
       const hourKey = statsHourKey();
       const dayKey = statsDayKey();
-      await redisPipeline(cfg, [
-        ["LPUSH", REGISTRY_KEY, JSON.stringify(entry)],
-        ["LTRIM", REGISTRY_KEY, "0", String(REGISTRY_MAX - 1)],
+      // When Postgres is enabled, the full registry lives in `scans` (Supabase)
+      // rather than a 30k-entry Redis list - keep Redis strictly for tiny hot
+      // counters and O(1) hostlatest lookups.
+      const cmds: unknown[][] = [];
+      if (!isDbEnabled()) {
+        cmds.push(
+          ["LPUSH", REGISTRY_KEY, JSON.stringify(entry)],
+          ["LTRIM", REGISTRY_KEY, "0", String(REGISTRY_MAX - 1)],
+        );
+      }
+      cmds.push(
         ["HSET", HOST_LATEST_KEY, entry.host, JSON.stringify(entry)],
         ["INCR", STATS_SCANS_KEY],
         ["SADD", STATS_HOSTS_KEY, entry.host],
@@ -348,7 +363,8 @@ export async function pushRegistryEntry(entry: RegistryEntry): Promise<void> {
         ["EXPIRE", hourKey, "172800"],
         ["INCR", dayKey],
         ["EXPIRE", dayKey, "5184000"],
-      ]);
+      );
+      await redisPipeline(cfg, cmds);
       return;
     }
     let list: RegistryEntry[] = [];
@@ -379,22 +395,27 @@ export async function pushRegistryEntry(entry: RegistryEntry): Promise<void> {
  *  stats card must always match /stats. */
 export async function getLiveTotals(): Promise<{ scans: number; hosts: number } | null> {
   const cfg = redisConfig();
-  if (!cfg) return null;
-  try {
-    const [scans, hosts] = (await redisPipeline(cfg, [
-      ["GET", STATS_SCANS_KEY],
-      ["SCARD", STATS_HOSTS_KEY],
-    ])) as [string | number | null, string | number | null];
-    const s = Number(scans) || 0;
-    const h = Number(hosts) || 0;
-    if (!s && !h) return null;
-    return { scans: s, hosts: h };
-  } catch {
-    return null;
+  if (cfg) {
+    try {
+      const [scans, hosts] = (await redisPipeline(cfg, [
+        ["GET", STATS_SCANS_KEY],
+        ["SCARD", STATS_HOSTS_KEY],
+      ])) as [string | number | null, string | number | null];
+      const s = Number(scans) || 0;
+      const h = Number(hosts) || 0;
+      if (s || h) return { scans: s, hosts: h };
+    } catch {
+      /* fall through to Postgres */
+    }
   }
+  return getLiveTotalsFromDb();
 }
 
 export async function getRegistryEntries(limit = REGISTRY_MAX): Promise<RegistryEntry[]> {
+  // Primary: Supabase Postgres (offloads heavy catalog reads from Upstash Redis).
+  const dbRows = await listRegistryFromDb(limit);
+  if (dbRows && dbRows.length > 0) return dbRows;
+
   const cfg = redisConfig();
   if (cfg) {
     try {
@@ -409,35 +430,43 @@ export async function getRegistryEntries(limit = REGISTRY_MAX): Promise<Registry
         })
         .filter((e): e is RegistryEntry => e !== null);
     } catch {
-      return [];
+      return dbRows ?? [];
     }
   }
   try {
     const list = JSON.parse(await fs.readFile(REGISTRY_FILE, "utf-8")) as RegistryEntry[];
     return list.slice(0, limit);
   } catch {
-    return [];
+    return dbRows ?? [];
   }
 }
 
 /**
- * Full-list read with a small in-process cache: the raised REGISTRY_MAX turns
- * LRANGE into a ~2MB fetch, and /stats + /registry render on every request -
- * both pay it once per TTL instead of per view. Short TTL keeps the catalog
- * fresh (a scan lands in the registry within two minutes).
+ * Full-list read with an in-process cache + in-flight deduplication: the raised
+ * REGISTRY_MAX turns LRANGE into a ~2MB fetch, and /stats + /registry render on
+ * every request - both pay it once per TTL instead of per view, and concurrent
+ * requests share a single Redis round-trip instead of stampeding.
  */
-const REGISTRY_CACHE_TTL_MS = 120_000;
+const REGISTRY_CACHE_TTL_MS = 10 * 60_000;
 let registryCache: { at: number; entries: RegistryEntry[] } | null = null;
+let registryInFlight: Promise<RegistryEntry[]> | null = null;
 
 export async function getRegistryEntriesCached(): Promise<RegistryEntry[]> {
   if (registryCache && Date.now() - registryCache.at < REGISTRY_CACHE_TTL_MS) {
     return registryCache.entries;
   }
-  const entries = await getRegistryEntries();
-  if (entries.length > 0) {
-    registryCache = { at: Date.now(), entries };
-  }
-  return entries;
+  if (registryInFlight) return registryInFlight;
+  registryInFlight = getRegistryEntries()
+    .then((entries) => {
+      if (entries.length > 0) {
+        registryCache = { at: Date.now(), entries };
+      }
+      return entries;
+    })
+    .finally(() => {
+      registryInFlight = null;
+    });
+  return registryInFlight;
 }
 
 /**
@@ -497,8 +526,9 @@ export async function recordCheckStats(results: CheckResult[]): Promise<void> {
 /**
  * Newest registry entry for a host (canonical, www-less): the live-rank
  * source for host-bound badges. Writes keep appmot:hostlatest current via
- * pushRegistryEntry; a miss falls back to a deduped registry scan, so legacy
- * hosts resolve without waiting for a re-scan.
+ * pushRegistryEntry. On Redis, a miss returns null directly (never falls back
+ * to a full LRANGE of the 30k-entry registry, which would burn ~2MB of
+ * bandwidth per unknown host).
  */
 export async function getLatestHostEntry(host: string): Promise<RegistryEntry | null> {
   const c = canonicalHost(host);
@@ -508,9 +538,12 @@ export async function getLatestHostEntry(host: string): Promise<RegistryEntry | 
       const raw = (await redis(cfg, ["HGET", HOST_LATEST_KEY, c])) as string | null;
       if (raw) return JSON.parse(raw) as RegistryEntry;
     } catch {
-      /* fall through to the registry scan */
+      /* fall through to indexed Postgres lookup */
     }
+    return getLatestHostFromDb(c);
   }
+  const dbRow = await getLatestHostFromDb(c);
+  if (dbRow) return dbRow;
   const entries = await getRegistryEntries();
   return dedupeRegistry(entries).find((e) => e.host === c) ?? null;
 }

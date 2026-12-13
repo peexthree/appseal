@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { HtmlLangSync } from "@/components/html-lang-sync";
-import { getRegistryEntries } from "@/lib/scanner/store";
-import { canonicalHost, dedupeRegistry, isReferenceSite } from "@/lib/registry";
+import { getLatestHostEntry } from "@/lib/scanner/store";
+import { canonicalHost, isReferenceSite } from "@/lib/registry";
 import { getTrophyPath, GRADE_META } from "@/lib/scanner/grade";
 import { pageLang } from "@/lib/lang-server";
 import { VersusForm, VersusShare } from "./versus-form";
@@ -47,8 +47,7 @@ async function loadSide(raw: string | undefined): Promise<Side | null | "unknown
   const host = canonicalHost(raw.replace(/^https?:\/\//, "").replace(/\/.*$/, ""));
   if (!host || host.length > 253 || !Boolean(host.match(HOST_RE))) return null;
   if (isReferenceSite(host)) return null;
-  const all = dedupeRegistry(await getRegistryEntries());
-  const entry = all.find((e) => e.host === host);
+  const entry = await getLatestHostEntry(host);
   return entry
     ? { host: entry.host, grade: entry.grade, score: entry.score, ts: entry.ts }
     : "unknown";

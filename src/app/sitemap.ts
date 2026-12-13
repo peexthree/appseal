@@ -3,7 +3,7 @@ import { getRegistryEntries } from "@/lib/scanner/store";
 import { dedupeRegistry } from "@/lib/registry";
 import { FIX_GUIDES } from "@/lib/fixes-content";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 /** hreflang pair for a clean path: ru is the default, en lives under /en/ */
 function langs(baseUrl: string, path: string): MetadataRoute.Sitemap[number]["alternates"] {
@@ -111,8 +111,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const raw = await getRegistryEntries();
-    const entries = dedupeRegistry(raw).slice(0, 150);
+    const raw = await getRegistryEntries(500);
+    const deduped = dedupeRegistry(raw);
+    const entries = deduped.slice(0, 150);
     const dynamicRoutes: MetadataRoute.Sitemap = entries.map((e) => ({
       url: `${baseUrl}/report/${e.id}`,
       lastModified: new Date(e.ts),
@@ -120,7 +121,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: e.grade === "A+" || e.grade === "A" ? 0.8 : 0.6,
     }));
     // A/A+ domain profiles: indexable proof pages that rank on brand searches
-    const verifiedRoutes: MetadataRoute.Sitemap = dedupeRegistry(raw)
+    const verifiedRoutes: MetadataRoute.Sitemap = deduped
       .filter((e) => e.grade === "A+" || e.grade === "A")
       .slice(0, 60)
       .map((e) => ({

@@ -35,6 +35,7 @@ const DDL_STATEMENTS = [
      finished_at timestamptz not null default now()
    )`,
   `create index if not exists scans_host_finished_idx on scans (host, finished_at desc)`,
+  `create index if not exists scans_public_finished_idx on scans (finished_at desc) where is_public`,
   `create table if not exists purchases (
      payment_id text primary key,
      provider text not null,
@@ -274,6 +275,118 @@ export async function hostScanHistory(host: string, limit = 20): Promise<HostSca
       grade: String(r.grade),
       ts: new Date(r.finished_at).getTime(),
     }));
+  } catch {
+    return null;
+  }
+}
+
+export interface DbRegistryRow {
+  id: string;
+  host: string;
+  grade: string;
+  score: number;
+  ts: number;
+  desc?: string;
+  platform?: string;
+}
+
+/**
+ * Public registry feed straight from Postgres (lightweight columns only, no
+ * full findings JSONB). Offloads the heavy catalog reads from Upstash Redis
+ * (10 GB/mo bandwidth cap) onto Supabase Postgres. Returns null when DB is
+ * disabled or unreachable so the caller can fall back to Redis/file.
+ */
+export async function listRegistryFromDb(limit: number): Promise<DbRegistryRow[] | null> {
+  const sql = db();
+  if (!sql) return null;
+  try {
+    await ensureSchema(sql);
+    const cap = Math.max(1, Math.min(30000, limit));
+    const rows = await sql`
+      select id, host, grade, score, platform,
+             coalesce(result->>'pageDesc', result->>'pageTitle') as descr,
+             finished_at
+      from scans
+      where is_public and grade is not null and finished_at is not null
+      order by finished_at desc
+      limit ${cap}
+    `;
+    return rows.map((r) => ({
+      id: String(r.id),
+      host: String(r.host),
+      grade: String(r.grade),
+      score: Number(r.score),
+      ts: new Date(r.finished_at as string).getTime(),
+      ...(r.descr ? { desc: String(r.descr) } : {}),
+      ...(r.platform ? { platform: String(r.platform) } : {}),
+    }));
+  } catch {
+    return null;
+  }
+}
+
+/** Indexed latest public scan for one canonical host (Postgres fallback when Redis misses). */
+export async function getLatestHostFromDb(host: string): Promise<DbRegistryRow | null> {
+  const sql = db();
+  if (!sql) return null;
+  try {
+    await ensureSchema(sql);
+    const rows = await sql`
+      select id, host, grade, score, platform,
+             coalesce(result->>'pageDesc', result->>'pageTitle') as descr,
+             finished_at
+      from scans
+      where host = ${host} and is_public and grade is not null
+      order by finished_at desc
+      limit 1
+    `;
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      id: String(r.id),
+      host: String(r.host),
+      grade: String(r.grade),
+      score: Number(r.score),
+      ts: new Date(r.finished_at as string).getTime(),
+      ...(r.descr ? { desc: String(r.descr) } : {}),
+      ...(r.platform ? { platform: String(r.platform) } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Durable scan lookup by id (serves reports after Redis 7-day TTL or Redis reset). */
+export async function getScanFromDb(id: string): Promise<ScanResult | null> {
+  const sql = db();
+  if (!sql) return null;
+  try {
+    await ensureSchema(sql);
+    const rows = await sql`select result from scans where id = ${id} limit 1`;
+    const r = rows[0];
+    if (!r || !r.result) return null;
+    return (typeof r.result === "string" ? JSON.parse(r.result) : r.result) as ScanResult;
+  } catch {
+    return null;
+  }
+}
+
+/** Aggregate public totals from Postgres (fallback when Redis counters are empty/reset). */
+export async function getLiveTotalsFromDb(): Promise<{ scans: number; hosts: number } | null> {
+  const sql = db();
+  if (!sql) return null;
+  try {
+    await ensureSchema(sql);
+    const rows = await sql`
+      select count(*)::int as scans, count(distinct host)::int as hosts
+      from scans
+      where is_public and grade is not null
+    `;
+    const r = rows[0];
+    if (!r) return null;
+    const scans = Number(r.scans) || 0;
+    const hosts = Number(r.hosts) || 0;
+    return scans || hosts ? { scans, hosts } : null;
   } catch {
     return null;
   }
