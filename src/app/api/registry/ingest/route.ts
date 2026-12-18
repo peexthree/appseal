@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
     }
     seenHosts.add(host);
     await pushRegistryEntry({ host, grade, score, ts, id, desc: desc || undefined, platform });
-    void archiveRegistryEntry({ id, host, score, grade, ts, platform });
+    await archiveRegistryEntry({ id, host, score, grade, ts, platform });
     accepted += 1;
   }
 

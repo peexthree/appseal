@@ -194,7 +194,8 @@ export async function archiveScan(
         result = excluded.result, finished_at = excluded.finished_at
     `.execute();
     return true;
-  } catch {
+  } catch (e) {
+    console.error("[db] archiveScan failed:", e instanceof Error ? e.message : String(e));
     return false;
   }
 }
@@ -219,7 +220,8 @@ export async function archiveRegistryEntry(entry: {
       on conflict (id) do nothing
     `.execute();
     return true;
-  } catch {
+  } catch (e) {
+    console.error("[db] archiveScan failed:", e instanceof Error ? e.message : String(e));
     return false;
   }
 }
@@ -424,7 +426,7 @@ export interface DbLiveStats {
   days30: number[];
 }
 
-const STATS_DB_CACHE_MS = 10 * 60_000;
+const STATS_DB_CACHE_MS = 60_000;
 let statsDbCache: { at: number; value: DbLiveStats | null } | null = null;
 
 /**
@@ -552,7 +554,8 @@ export async function ledgerPurchase(row: PurchaseLedgerRow): Promise<boolean> {
         status = excluded.status, tg_chat_id = coalesce(excluded.tg_chat_id, purchases.tg_chat_id)
     `.execute();
     return true;
-  } catch {
+  } catch (e) {
+    console.error("[db] archiveScan failed:", e instanceof Error ? e.message : String(e));
     return false;
   }
 }
@@ -573,7 +576,8 @@ export async function mirrorPass(record: PassRecord): Promise<boolean> {
         days = excluded.days, expires_at = excluded.expires_at
     `.execute();
     return true;
-  } catch {
+  } catch (e) {
+    console.error("[db] archiveScan failed:", e instanceof Error ? e.message : String(e));
     return false;
   }
 }
@@ -593,7 +597,8 @@ export async function saveApiTokenRow(
       on conflict (token_hash) do update set chat_id = excluded.chat_id, expires_at = excluded.expires_at
     `.execute();
     return true;
-  } catch {
+  } catch (e) {
+    console.error("[db] archiveScan failed:", e instanceof Error ? e.message : String(e));
     return false;
   }
 }
@@ -636,7 +641,8 @@ export async function deleteUserData(chatId: string): Promise<boolean> {
     await sql`delete from api_tokens where chat_id = ${chatId}`.execute();
     await sql`delete from passes where chat_id = ${chatId}`.execute();
     return true;
-  } catch {
+  } catch (e) {
+    console.error("[db] archiveScan failed:", e instanceof Error ? e.message : String(e));
     return false;
   }
 }

@@ -338,6 +338,7 @@ export async function pushRegistryEntry(entry: RegistryEntry): Promise<void> {
   // fork into a second catalog row (legacy rows merge on read)
   const host = canonicalHost(entry.host);
   entry = host === entry.host ? entry : { ...entry, host };
+  registryCache = null;
   try {
     const cfg = redisConfig();
     if (cfg) {
@@ -452,7 +453,7 @@ export async function getRegistryEntries(limit = REGISTRY_MAX): Promise<Registry
  * every request - both pay it once per TTL instead of per view, and concurrent
  * requests share a single Redis round-trip instead of stampeding.
  */
-const REGISTRY_CACHE_TTL_MS = 10 * 60_000;
+const REGISTRY_CACHE_TTL_MS = 60_000;
 let registryCache: { at: number; entries: RegistryEntry[] } | null = null;
 let registryInFlight: Promise<RegistryEntry[]> | null = null;
 

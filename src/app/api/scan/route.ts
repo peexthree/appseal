@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { after } from "next/server";
 import { runScan, normalizeInputUrl } from "@/lib/scanner";
 import { newId, newReportKey, saveScan, serializeScan, pushRegistryEntry, redisConfig, redis, sweepExpiredScans } from "@/lib/scanner/store";
+import { canonicalHost } from "@/lib/registry";
 import { assertPublicTarget } from "@/lib/scanner/guard";
 import { bumpDailyQuota, hasActivePass, hasPassAccess, hashIp } from "@/lib/passes";
 import { lookupApiToken, tokenFromHeaders } from "@/lib/api-tokens";
@@ -189,12 +190,18 @@ export async function POST(req: NextRequest) {
             });
           }
           // durable archive for every finished scan (private ones stored with
-          // is_public=false); best-effort void - an archive hiccup never breaks
-          // the scan response. runScan returns only the final verdict fields, so
-          // the archive record is the in-flight scan (id/inputs) + fin overlay.
+          // is_public=false). Must be awaited inside after() — otherwise Vercel
+          // freezes/terminates the lambda as soon as pushRegistryEntry resolves
+          // and the Postgres INSERT never commits (dropping the scan from /registry).
           if (fin) {
-            void archiveScan(
-              { ...scan, ...fin, status: "done", finishedAt: new Date().toISOString() },
+            await archiveScan(
+              {
+                ...scan,
+                ...fin,
+                host: canonicalHost(fin.host),
+                status: "done",
+                finishedAt: new Date().toISOString(),
+              },
               !isPrivate,
             );
           }

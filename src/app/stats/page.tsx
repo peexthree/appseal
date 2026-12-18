@@ -345,7 +345,10 @@ export default async function StatsPage() {
         avg,
         median,
         topFails: redisLive && redisLive.scans >= 50 ? redisLive.topFails : [],
-        checks24h: dbStats.hours.reduce((acc, n) => acc + n, 0),
+        checks24h: Math.max(
+          dbStats.hours.reduce((acc, n) => acc + n, 0),
+          redisLive?.checks24h ?? 0,
+        ),
         hist: bucketHistogram(dbStats.scoresFlat),
         hours: dbStats.hours,
         days: dbStats.days30.slice(-7),
@@ -358,9 +361,7 @@ export default async function StatsPage() {
     return redisLive;
   })();
   const s = statsData;
-  // top-misses need the seeded check counters: without them fall back to the
-  // static mass-run snapshot instead of an empty section
-  const useLive = Boolean(live && live.topFails.length > 0);
+  const useLive = Boolean(live);
   const hasStatic = Boolean(s.generatedAt) && s.panel.done > 0;
 
   // platform leaderboard: live registry hosts bucketed by hosting platform.
@@ -490,7 +491,7 @@ export default async function StatsPage() {
           count: r.count,
           pct: live.scans ? Math.round((r.count * 100) / live.scans) : 0,
         })),
-        topFails: live.topFails,
+        topFails: live.topFails.length > 0 ? live.topFails : (s.topFails as TopFail[]),
         checks24h: live.checks24h,
       }
     : {
