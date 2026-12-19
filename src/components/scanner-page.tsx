@@ -855,51 +855,49 @@ export function ScannerPage({
               {/* relative wrapper anchors the suggestions dropdown; it lives
                   OUTSIDE .appseal-ring because the ring clips overflow */}
               <div className="relative">
-                <Reveal>
-                  <div className="appseal-ring">
-                    <div className="appseal-glass-outer rounded-[15px] p-3">
-                      <form
-                        className="flex flex-col gap-3 sm:flex-row"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          setSuggestOpen(false);
-                          const value = url.trim();
-                          if (!value || !consent) return;
-                          // client-side guard: "мой сайт" used to travel to the
-                          // API and come back as a raw "invalid url" string
-                          if (!/^https?:\/\/.+/i.test(value) && !/^([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(value)) {
-                            setError(t(lang, "errInvalidUrl"));
-                            setPhase("error");
-                            return;
-                          }
-                          void startScan(value);
-                        }}
+                <div className="appseal-ring">
+                  <div className="appseal-glass-outer rounded-[15px] p-3">
+                    <form
+                      className="flex flex-col gap-3 sm:flex-row"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        setSuggestOpen(false);
+                        const value = url.trim();
+                        if (!value || !consent) return;
+                        // client-side guard: "мой сайт" used to travel to the
+                        // API and come back as a raw "invalid url" string
+                        if (!/^https?:\/\/.+/i.test(value) && !/^([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(value)) {
+                          setError(t(lang, "errInvalidUrl"));
+                          setPhase("error");
+                          return;
+                        }
+                        void startScan(value);
+                      }}
+                    >
+                      <Input
+                        value={url}
+                        onChange={(e) => setUrl(e.target.value)}
+                        onFocus={() => setSuggestOpen(true)}
+                        onBlur={() => window.setTimeout(() => setSuggestOpen(false), 140)}
+                        placeholder={t(lang, "inputPlaceholder")}
+                        className="h-12 w-full flex-1 border-white/10 bg-white/[0.03] text-base text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] placeholder:text-slate-400 focus-visible:border-sky-400/50 focus-visible:ring-sky-400/[0.08]"
+                        inputMode="url"
+                        aria-label={lang === "ru" ? "Адрес приложения" : "App URL"}
+                        data-scan-input
+                        autoComplete="off"
+                        required
+                      />
+                      <Button
+                        type="submit"
+                        disabled={!consent}
+                        className="btn-premium h-12 px-6 text-base font-bold text-[#090d16]"
                       >
-                        <Input
-                          value={url}
-                          onChange={(e) => setUrl(e.target.value)}
-                          onFocus={() => setSuggestOpen(true)}
-                          onBlur={() => window.setTimeout(() => setSuggestOpen(false), 140)}
-                          placeholder={t(lang, "inputPlaceholder")}
-                          className="h-12 w-full flex-1 border-white/10 bg-white/[0.03] text-base text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] placeholder:text-slate-400 focus-visible:border-sky-400/50 focus-visible:ring-sky-400/[0.08]"
-                          inputMode="url"
-                          aria-label={lang === "ru" ? "Адрес приложения" : "App URL"}
-                          data-scan-input
-                          autoComplete="off"
-                          required
-                        />
-                        <Button
-                          type="submit"
-                          disabled={!consent}
-                          className="btn-premium h-12 px-6 text-base font-bold text-[#090d16]"
-                        >
-                          <Zap className="h-4 w-4" />
-                          {t(lang, "scanBtn")}
-                        </Button>
-                      </form>
-                    </div>
+                        <Zap className="h-4 w-4" />
+                        {t(lang, "scanBtn")}
+                      </Button>
+                    </form>
                   </div>
-                </Reveal>
+                </div>
                 {/* smart suggestions: live-grade examples, substring-filtered
                     by what the user is typing; items fire on mousedown so the
                     blur-delay never swallows the click */}
