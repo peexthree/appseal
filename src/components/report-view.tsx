@@ -106,11 +106,13 @@ function CheckRow({
   lang,
   isOpen,
   onToggle,
+  onFixWithAi,
 }: {
   r: CheckResult;
   lang: Lang;
   isOpen: boolean;
   onToggle: () => void;
+  onFixWithAi?: (id: string) => void;
 }) {
   const [evidenceCopied, setEvidenceCopied] = useState(false);
   const sev = SEVERITY_META[r.severity];
@@ -195,6 +197,33 @@ function CheckRow({
                   </pre>
                 </div>
               )}
+              {(r.status === "fail" || r.status === "warn") && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/70 pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onFixWithAi && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onFixWithAi(r.id);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500/15 border border-sky-500/35 px-3 py-1.5 text-xs font-bold text-sky-300 transition hover:bg-sky-500/25 hover:text-sky-200"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {lang === "ru" ? "Исправить с AI" : "Fix with AI"}
+                      </button>
+                    )}
+                    <a
+                      href="/fixes"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                    >
+                      <FileCheck2 className="h-3.5 w-3.5 text-slate-400" />
+                      {lang === "ru" ? "Гайд по исправлению →" : "Fix guide →"}
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
           </CollapsibleContent>
         )}
@@ -233,8 +262,18 @@ export function ReportView({
   const [categoryFilter, setCategoryFilter] = useState<CategoryId | "all">("all");
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
-  // AI-fix target selector (Generic, Cursor, Claude, v0)
+  // AI-fix target selector (Generic, Cursor, Claude, v0) + selectable findings
+  const issueChecks = useMemo(
+    () =>
+      scan.results
+        .filter((r) => r.status === "fail" || r.status === "warn")
+        .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.penalty - a.penalty),
+    [scan.results],
+  );
   const [aiTarget, setAiTarget] = useState<AiTarget>("cursor");
+  const [selectedFixIds, setSelectedFixIds] = useState<Set<string>>(
+    () => new Set(scan.results.filter((r) => r.status === "fail" || r.status === "warn").map((r) => r.id)),
+  );
   const [promptCopied, setPromptCopied] = useState(false);
 
   // Badge state
@@ -258,7 +297,23 @@ export function ReportView({
   const [prevScan, setPrevScan] = useState<{ score: number; grade: Grade; id: string } | null>(null);
   const [passActive, setPassActive] = useState<boolean | null>(null);
 
-  // Auto-prompt for a quick review once per scan (after user sees the result)
+  // Value-triggered review prompt: fires once per scan either after a high-value
+  // action (copying AI prompt / config / downloading PDF) or after 28s of reading.
+  const triggerValueReview = (delayMs = 1200) => {
+    if (scan.publicOnly) return;
+    const seenKey = `appseal_rev_prompt_${scan.id}`;
+    const doneKey = "appseal_rev_submitted";
+    try {
+      if (sessionStorage.getItem(doneKey) === "1" || sessionStorage.getItem(seenKey) === "1") {
+        return;
+      }
+      sessionStorage.setItem(seenKey, "1");
+    } catch {
+      return;
+    }
+    window.setTimeout(() => setReviewOpen(true), delayMs);
+  };
+
   useEffect(() => {
     if (scan.publicOnly) return;
     const seenKey = `appseal_rev_prompt_${scan.id}`;
@@ -272,10 +327,13 @@ export function ReportView({
     }
     const timer = window.setTimeout(() => {
       try {
+        if (sessionStorage.getItem(doneKey) === "1" || sessionStorage.getItem(seenKey) === "1") {
+          return;
+        }
         sessionStorage.setItem(seenKey, "1");
       } catch {}
       setReviewOpen(true);
-    }, 6000);
+    }, 28000);
     return () => window.clearTimeout(timer);
   }, [scan.id, scan.publicOnly]);
 
@@ -283,6 +341,20 @@ export function ReportView({
     setActiveTab("checks");
     setStatusFilter(filter);
     setCategoryFilter("all");
+  };
+
+  const openSingleFixInAi = (checkId: string) => {
+    setSelectedFixIds(new Set([checkId]));
+    setActiveTab("ai-fix");
+  };
+
+  const toggleFixSelection = (checkId: string) => {
+    setSelectedFixIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(checkId)) next.delete(checkId);
+      else next.add(checkId);
+      return next;
+    });
   };
 
   const gm = GRADE_META[scan.grade] ?? GRADE_META["E"];
@@ -381,8 +453,22 @@ export function ReportView({
     return `<a href="${profile}" target="_blank" rel="noopener" title="AppSeal Security Verified - live security grade"><img src="${origin}/api/badge?host=${hostParam}" alt="AppSeal Verified: ${scan.host}" width="${badgeW}" height="44"></a>`;
   }, [badgeFormat, syntax, origin, scan.host, badgeW]);
 
-  const fixPrompt = useMemo(() => buildFixPrompt(scan, lang, aiTarget), [scan, lang, aiTarget]);
+  const fixPrompt = useMemo(() => {
+    const filteredScan: ScanResult = {
+      ...scan,
+      results: scan.results.filter((r) => selectedFixIds.has(r.id)),
+    };
+    return buildFixPrompt(filteredScan, lang, aiTarget);
+  }, [scan, selectedFixIds, lang, aiTarget]);
   const sim = useMemo(() => simulateFix(scan.results), [scan.results]);
+  const topSimChecks = useMemo(
+    () =>
+      sim.items
+        .slice(0, 3)
+        .map((it) => scan.results.find((r) => r.id === it.id))
+        .filter((r): r is CheckResult => Boolean(r)),
+    [sim.items, scan.results],
+  );
   const hostingPatch = useMemo(() => buildHostingPatch(scan), [scan]);
 
   const copyBadge = async () => {
@@ -469,6 +555,7 @@ export function ReportView({
       await navigator.clipboard.writeText(fixPrompt);
       setPromptCopied(true);
       setTimeout(() => setPromptCopied(false), 2000);
+      triggerValueReview(1400);
     } catch {}
   };
 
@@ -477,6 +564,7 @@ export function ReportView({
       await navigator.clipboard.writeText(hostingPatch.code);
       setPatchCopied(true);
       setTimeout(() => setPatchCopied(false), 2000);
+      triggerValueReview(1400);
     } catch {}
   };
 
@@ -485,6 +573,7 @@ export function ReportView({
       await navigator.clipboard.writeText(CI_YAML);
       setCiCopied(true);
       setTimeout(() => setCiCopied(false), 2000);
+      triggerValueReview(1400);
     } catch {}
   };
 
@@ -494,6 +583,7 @@ export function ReportView({
       await navigator.clipboard.writeText(fileObj.content);
       setGenCopied(true);
       setTimeout(() => setGenCopied(false), 2000);
+      triggerValueReview(1400);
     } catch {}
   };
 
@@ -659,7 +749,11 @@ export function ReportView({
           <div className="flex flex-wrap items-center gap-2">
             {passActive === true ? (
               <Button asChild size="sm" className="bg-sky-400 text-[#090d16] hover:bg-sky-300 font-bold shadow-lg shadow-sky-500/20">
-                <a href={`/api/report?id=${scan.id}${reportKey ? `&key=${reportKey}` : ""}`} download>
+                <a
+                  href={`/api/report?id=${scan.id}${reportKey ? `&key=${reportKey}` : ""}`}
+                  download
+                  onClick={() => triggerValueReview(1800)}
+                >
                   <Download className="h-4 w-4 mr-1.5" />
                   {t(lang, "downloadPdf")}
                 </a>
@@ -787,6 +881,60 @@ export function ReportView({
         </div>
       )}
 
+      {/* Guided 3-step roadmap when issues exist */}
+      {fails + warns > 0 && (
+        <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800/80 bg-[#0a0f1d]/70 p-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("checks")}
+            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition ${
+              activeTab === "checks"
+                ? "bg-sky-500/15 text-sky-200 border border-sky-500/35"
+                : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+            }`}
+          >
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-500/20 font-mono text-[11px] font-bold text-sky-300">
+              1
+            </span>
+            <span className="truncate font-semibold">
+              {lang === "ru" ? "Разбор проблем" : "Review issues"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("ai-fix")}
+            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition ${
+              activeTab === "ai-fix"
+                ? "bg-sky-500/15 text-sky-200 border border-sky-500/35"
+                : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+            }`}
+          >
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-500/20 font-mono text-[11px] font-bold text-sky-300">
+              2
+            </span>
+            <span className="truncate font-semibold">
+              {lang === "ru" ? "Починить с AI" : "Fix with AI"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("badge")}
+            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-left text-xs transition ${
+              activeTab === "badge"
+                ? "bg-emerald-500/15 text-emerald-200 border border-emerald-500/35"
+                : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+            }`}
+          >
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 font-mono text-[11px] font-bold text-emerald-300">
+              3
+            </span>
+            <span className="truncate font-semibold">
+              {lang === "ru" ? "Забрать бейдж A" : "Claim Grade A"}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* 2. Sticky Segmented Navigation Bar */}
       <nav
         aria-label={lang === "ru" ? "Разделы отчёта" : "Report sections"}
@@ -867,16 +1015,16 @@ export function ReportView({
 
       {/* 3. TAB CONTENT: CHECKS & FINDINGS */}
       {activeTab === "checks" && (
-        <div className="space-y-6">
-          {/* Simulator Banner */}
+        <div className="space-y-5">
+          {/* Actionable Priority Plan (Top-3 Fast Fixes) */}
           {sim.items.length > 0 && (
-            <div className="rounded-xl border border-sky-500/30 bg-sky-950/20 p-4 sm:p-5 shadow-lg">
+            <div className="rounded-2xl border border-sky-500/30 bg-sky-950/20 p-4 sm:p-5 shadow-lg space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <Zap className="h-4 w-4 text-sky-400" />
                     <h4 className="text-sm font-bold text-sky-200">
-                      {lang === "ru" ? "Симулятор быстрого исправления" : "Fast Fix Simulator"}
+                      {lang === "ru" ? "С чего начать: план быстрого роста" : "Priority Action Plan"}
                     </h4>
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-slate-300">
@@ -899,14 +1047,102 @@ export function ReportView({
                 </div>
                 <Button
                   size="sm"
-                  onClick={() => setActiveTab("ai-fix")}
+                  onClick={() => {
+                    setSelectedFixIds(new Set(topSimChecks.map((c) => c.id)));
+                    setActiveTab("ai-fix");
+                  }}
                   className="bg-sky-400 hover:bg-sky-300 text-[#090d16] font-bold text-xs shrink-0"
                 >
-                  <Sparkles className="mr-1 h-3.5 w-3.5" /> {lang === "ru" ? "Сгенерировать промпт" : "Generate AI prompt"}
+                  <Sparkles className="mr-1 h-3.5 w-3.5" />
+                  {lang === "ru" ? "Починить топ-3 с AI" : "Fix top 3 with AI"}
                 </Button>
               </div>
+
+              {topSimChecks.length > 0 && (
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {topSimChecks.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-col justify-between gap-2 rounded-xl border border-slate-800/90 bg-[#080d18]/90 p-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[11px] font-mono font-bold text-slate-500">#{idx + 1}</span>
+                        <span className="rounded border border-emerald-800/60 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
+                          +{item.penalty} {lang === "ru" ? "б." : "pts"}
+                        </span>
+                      </div>
+                      <p className="text-xs font-semibold leading-snug text-slate-100 line-clamp-2">
+                        {item.title[lang]}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => openSingleFixInAi(item.id)}
+                        className="mt-1 inline-flex w-fit items-center gap-1 text-[11px] font-bold text-sky-400 hover:text-sky-300 transition"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        {lang === "ru" ? "Исправить с AI →" : "Fix with AI →"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
+
+          {/* 5-Category Visual Security Breakdown */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+            {(Object.keys(CATEGORY_META) as CategoryId[]).map((cat) => {
+              const catAll = scan.results.filter((r) => r.category === cat);
+              const catFails = catAll.filter((r) => r.status === "fail").length;
+              const catWarns = catAll.filter((r) => r.status === "warn").length;
+              const catPassed = catAll.length - catFails - catWarns;
+              const pct = catAll.length > 0 ? Math.round((catPassed / catAll.length) * 100) : 100;
+              const active = categoryFilter === cat;
+              const barColor =
+                catFails > 0 ? "bg-red-500" : catWarns > 0 ? "bg-amber-400" : "bg-emerald-400";
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(active ? "all" : cat)}
+                  className={`flex flex-col rounded-xl border p-3 text-left transition ${
+                    active
+                      ? "border-sky-500/60 bg-sky-500/10 shadow-md shadow-sky-500/10"
+                      : "border-slate-800/80 bg-[#0a0f1d]/70 hover:border-slate-700 hover:bg-[#0d1426]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-slate-300">{CAT_ICONS[cat]}</span>
+                    {catFails + catWarns > 0 ? (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${
+                          catFails > 0
+                            ? "bg-red-500/20 text-red-400"
+                            : "bg-amber-500/20 text-amber-300"
+                        }`}
+                      >
+                        {catFails + catWarns}
+                      </span>
+                    ) : (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                    )}
+                  </div>
+                  <p className="mt-2 truncate text-xs font-bold text-slate-100">
+                    {CATEGORY_META[cat].title[lang]}
+                  </p>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className={`h-full rounded-full transition-all ${barColor}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <p className="mt-1.5 font-mono text-[10px] text-slate-500">
+                    {catPassed}/{catAll.length} {lang === "ru" ? "ок" : "ok"}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
 
           {/* Filter Bar */}
           <div className="flex flex-col gap-4 rounded-xl border border-slate-800 bg-[#0a0f1d]/60 p-4">
@@ -1040,6 +1276,7 @@ export function ReportView({
                   lang={lang}
                   isOpen={expandedIds.has(r.id)}
                   onToggle={() => toggleRow(r.id)}
+                  onFixWithAi={openSingleFixInAi}
                 />
               ))
             )}
@@ -1103,6 +1340,74 @@ export function ReportView({
             ))}
           </div>
 
+          {/* Selectable Findings Checklist */}
+          {issueChecks.length > 0 && (
+            <div className="space-y-3 rounded-xl border border-slate-800/80 bg-[#060911]/80 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-300">
+                  {lang === "ru"
+                    ? `Включено в промпт: ${selectedFixIds.size} из ${issueChecks.length}`
+                    : `Included in prompt: ${selectedFixIds.size} of ${issueChecks.length}`}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFixIds(new Set(issueChecks.map((c) => c.id)))}
+                    className="rounded-md border border-slate-700/80 bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition"
+                  >
+                    {lang === "ru" ? "Все" : "All"}
+                  </button>
+                  {criticals > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedFixIds(
+                          new Set(issueChecks.filter((c) => c.severity === "critical").map((c) => c.id)),
+                        )
+                      }
+                      className="rounded-md border border-red-500/35 bg-red-500/10 px-2.5 py-1 text-[11px] font-semibold text-red-300 hover:bg-red-500/20 transition"
+                    >
+                      {lang === "ru" ? `Критичные (${criticals})` : `Critical (${criticals})`}
+                    </button>
+                  )}
+                  {topSimChecks.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFixIds(new Set(topSimChecks.map((c) => c.id)))}
+                      className="rounded-md border border-sky-500/35 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/20 transition"
+                    >
+                      {lang === "ru" ? "Топ-3 быстрых" : "Top 3 fastest"}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto appseal-scroll pr-1">
+                {issueChecks.map((c) => {
+                  const checked = selectedFixIds.has(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => toggleFixSelection(c.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                        checked
+                          ? "border-sky-500/50 bg-sky-500/15 text-sky-200"
+                          : "border-slate-800 bg-slate-900/60 text-slate-500 hover:text-slate-300"
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          c.status === "fail" ? "bg-red-400" : "bg-amber-400"
+                        }`}
+                      />
+                      <span className="max-w-[220px] truncate">{c.title[lang]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Prompt Preview */}
           <div className="relative">
             <pre className="appseal-scroll max-h-[480px] overflow-auto rounded-xl border border-slate-800 bg-[#060911] p-4 font-mono text-[11px] leading-relaxed text-slate-300 select-all">
@@ -1115,6 +1420,33 @@ export function ReportView({
       {/* 5. TAB CONTENT: TRUST BADGE */}
       {activeTab === "badge" && (
         <div className="rounded-2xl border border-slate-800 bg-[#0a0f1d]/90 p-6 sm:p-8 backdrop-blur shadow-xl space-y-6">
+          {(scan.grade === "D" || scan.grade === "E") && (
+            <div className="flex flex-col gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="h-5 w-5 shrink-0 text-amber-400 mt-0.5" />
+                <div>
+                  <p className="text-sm font-bold text-amber-200">
+                    {lang === "ru"
+                      ? `Сначала лучше поднять класс с ${scan.grade} до B или A`
+                      : `Consider raising Grade ${scan.grade} to B or A first`}
+                  </p>
+                  <p className="mt-0.5 text-xs text-amber-200/80">
+                    {lang === "ru"
+                      ? "Бейдж динамический — он обновится сам сразу после повторного скана. Почините критичные пункты через AI за пару минут."
+                      : "The badge updates dynamically after re-scanning. Fix the top issues with AI in a couple minutes first."}
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => setActiveTab("ai-fix")}
+                className="bg-amber-400 hover:bg-amber-300 text-[#090d16] font-bold text-xs shrink-0"
+              >
+                <Sparkles className="mr-1 h-3.5 w-3.5" />
+                {lang === "ru" ? "Починить с AI" : "Fix with AI"}
+              </Button>
+            </div>
+          )}
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
