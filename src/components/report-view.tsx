@@ -22,6 +22,7 @@ import {
   Download, RotateCcw, Copy, Check, ChevronDown, KeyRound, ShieldHeaders, Lock, Activity, Sparkles,
   FileCheck2, Scale, Zap, ShieldCheck, Send, CodeXml, GitBranch, X,
 } from "@/components/icons/appseal-icons";
+import { ReviewPromptModal } from "@/components/review-prompt-modal";
 
 const CAT_ICONS: Record<CategoryId, React.ReactNode> = {
   secrets: <KeyRound className="h-4 w-4" />,
@@ -251,8 +252,38 @@ export function ReportView({
   // Share & Link state
   const [resultCopied, setResultCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [prevScan, setPrevScan] = useState<{ score: number; grade: Grade; id: string } | null>(null);
   const [passActive, setPassActive] = useState<boolean | null>(null);
+
+  // Auto-prompt for a quick review once per scan (after user sees the result)
+  useEffect(() => {
+    if (scan.publicOnly) return;
+    const seenKey = `appseal_rev_prompt_${scan.id}`;
+    const doneKey = "appseal_rev_submitted";
+    try {
+      if (sessionStorage.getItem(doneKey) === "1" || sessionStorage.getItem(seenKey) === "1") {
+        return;
+      }
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        sessionStorage.setItem(seenKey, "1");
+      } catch {}
+      setReviewOpen(true);
+    }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [scan.id, scan.publicOnly]);
+
+  const jumpToChecks = (filter: "issues" | "critical" | "all" | "passes") => {
+    setActiveTab("checks");
+    setStatusFilter(filter);
+    setCategoryFilter("all");
+  };
 
   const gm = GRADE_META[scan.grade] ?? GRADE_META["E"];
 
@@ -516,173 +547,232 @@ export function ReportView({
   }
 
   return (
-    <div className="w-full space-y-6">
-      {/* 1. Header Card (Результат сканирования) */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-[#0a0f1d]/90 p-6 sm:p-8 backdrop-blur-xl shadow-2xl">
-        <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-          <TrophyHero grade={scan.grade} score={scan.score} />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className="inline-flex items-center rounded-md px-2.5 py-0.5 font-display text-xs font-extrabold tracking-wide uppercase"
-                style={{ color: gm.color, backgroundColor: `${gm.color}1f`, border: `1px solid ${gm.color}40` }}
-              >
-                Класс {scan.grade}
-              </span>
-              <span className="text-sm font-bold" style={{ color: gm.color }}>
-                {gm.label[lang]}
-              </span>
-              {scan.platform && (
-                <Badge variant="secondary" className="bg-slate-800/90 text-slate-300 border border-slate-700">
-                  {scan.platform}
-                </Badge>
-              )}
-              {scan.isDemo && (
-                <Badge className="bg-amber-500/20 text-amber-400 border border-amber-500/40" variant="secondary">
-                  DEMO
-                </Badge>
-              )}
-            </div>
+    <div className="w-full space-y-5">
+      {/* 1. Unified Hero Dashboard Card */}
+      <div className="relative overflow-hidden rounded-2xl border border-slate-800/90 bg-[#0a0f1d]/95 p-5 sm:p-7 backdrop-blur-xl shadow-2xl">
+        {/* Subtle grade-colored top ambient glow */}
+        <div
+          className="pointer-events-none absolute -top-24 -right-24 h-56 w-56 rounded-full opacity-15 blur-3xl"
+          style={{ backgroundColor: gm.color }}
+          aria-hidden="true"
+        />
 
-            <h2 className="font-display mt-2 truncate text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              {scan.host}
-            </h2>
+        <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
+          {/* Left: Trophy + Host + Description + Tech Stack */}
+          <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+            <TrophyHero grade={scan.grade} score={scan.score} />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="inline-flex items-center rounded-md px-2.5 py-0.5 font-display text-xs font-extrabold tracking-wide uppercase"
+                  style={{ color: gm.color, backgroundColor: `${gm.color}1f`, border: `1px solid ${gm.color}40` }}
+                >
+                  {lang === "ru" ? `Класс ${scan.grade}` : `Grade ${scan.grade}`}
+                </span>
+                <span className="text-sm font-bold" style={{ color: gm.color }}>
+                  {gm.label[lang]}
+                </span>
+                {scan.platform && (
+                  <Badge variant="secondary" className="bg-slate-800/90 text-slate-300 border border-slate-700/80">
+                    {scan.platform}
+                  </Badge>
+                )}
+                {scan.isDemo && (
+                  <Badge className="bg-amber-500/20 text-amber-400 border border-amber-500/40" variant="secondary">
+                    DEMO
+                  </Badge>
+                )}
+              </div>
 
-            <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-300 max-w-2xl">
-              {gm.description[lang]}
-            </p>
+              <h2 className="font-display mt-2 truncate text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                {scan.host}
+              </h2>
 
-            {/* Quick Metrics & Passport */}
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-bold text-red-400">
-                <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse" />
-                {fails} {lang === "ru" ? "критичных проблем" : "failures"}
-              </div>
-              <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-400">
-                <span className="h-2 w-2 rounded-full bg-amber-400" />
-                {warns} {lang === "ru" ? "предупреждений" : "warnings"}
-              </div>
-              <div className="flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-400">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                {passes} {lang === "ru" ? "пройдено" : "passed"}
-              </div>
+              <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-400 max-w-xl">
+                {gm.description[lang]}
+              </p>
 
               {scan.techPassport && (
-                <>
-                  <span className="hidden sm:inline-block h-4 w-px bg-slate-800 mx-1" />
-                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-1 text-[11px] font-mono text-slate-300 border border-slate-800">
-                    <Zap className="h-3.5 w-3.5 text-sky-400" /> {scan.techPassport.stack}
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-0.5 text-[11px] font-mono text-slate-300 border border-slate-800">
+                    <Zap className="h-3 w-3 text-sky-400" /> {scan.techPassport.stack}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-1 text-[11px] font-mono text-slate-300 border border-slate-800">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> {scan.techPassport.cdnWaf}
+                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-0.5 text-[11px] font-mono text-slate-300 border border-slate-800">
+                    <ShieldCheck className="h-3 w-3 text-emerald-400" /> {scan.techPassport.cdnWaf}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-1 text-[11px] font-mono text-slate-300 border border-slate-800">
-                    <Activity className="h-3.5 w-3.5 text-violet-400" /> {scan.techPassport.ttfbMs} ms
+                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2 py-0.5 text-[11px] font-mono text-slate-300 border border-slate-800">
+                    <Activity className="h-3 w-3 text-violet-400" /> {scan.techPassport.ttfbMs} ms
                   </span>
-                </>
+                </div>
               )}
             </div>
           </div>
+
+          {/* Right: Interactive KPI Tiles (click to filter checks) */}
+          <div className="grid grid-cols-3 gap-2.5 lg:w-[270px]">
+            <button
+              type="button"
+              onClick={() => jumpToChecks("issues")}
+              className="group flex flex-col items-start rounded-xl border border-red-500/25 bg-red-500/[0.06] p-3 text-left transition hover:border-red-500/50 hover:bg-red-500/10"
+            >
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-red-400/90">
+                <span className="h-1.5 w-1.5 rounded-full bg-red-400 animate-pulse" />
+                {lang === "ru" ? "Ошибки" : "Fails"}
+              </span>
+              <span className="font-display mt-1 text-2xl font-extrabold text-red-300 group-hover:text-red-200">
+                {fails}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => jumpToChecks("issues")}
+              className="group flex flex-col items-start rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 text-left transition hover:border-amber-500/50 hover:bg-amber-500/10"
+            >
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-400/90">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                {lang === "ru" ? "Риски" : "Warns"}
+              </span>
+              <span className="font-display mt-1 text-2xl font-extrabold text-amber-300 group-hover:text-amber-200">
+                {warns}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => jumpToChecks("passes")}
+              className="group flex flex-col items-start rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3 text-left transition hover:border-emerald-500/50 hover:bg-emerald-500/10"
+            >
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400/90">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                {lang === "ru" ? "Ок" : "Pass"}
+              </span>
+              <span className="font-display mt-1 text-2xl font-extrabold text-emerald-300 group-hover:text-emerald-200">
+                {passes}
+              </span>
+            </button>
+          </div>
         </div>
 
-        {/* Action Buttons Bar */}
-        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-800/80 pt-5">
-          <div className="flex flex-wrap items-center gap-2.5">
+        {/* Unified Action Bar */}
+        <div className="relative mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
+          <div className="flex flex-wrap items-center gap-2">
             {passActive === true ? (
-              <Button asChild className="bg-sky-400 text-[#090d16] hover:bg-sky-300 font-bold shadow-lg shadow-sky-500/20">
+              <Button asChild size="sm" className="bg-sky-400 text-[#090d16] hover:bg-sky-300 font-bold shadow-lg shadow-sky-500/20">
                 <a href={`/api/report?id=${scan.id}${reportKey ? `&key=${reportKey}` : ""}`} download>
                   <Download className="h-4 w-4 mr-1.5" />
                   {t(lang, "downloadPdf")}
                 </a>
               </Button>
             ) : passActive === false ? (
-              <Button asChild className="bg-sky-400 text-[#090d16] hover:bg-sky-300 font-bold shadow-lg shadow-sky-500/20">
+              <Button asChild size="sm" className="bg-sky-400 text-[#090d16] hover:bg-sky-300 font-bold shadow-lg shadow-sky-500/20">
                 <a href="/#pricing">
                   <Download className="h-4 w-4 mr-1.5" />
                   {t(lang, "passGatePdf")}
                 </a>
               </Button>
             ) : (
-              // pass status is still loading: disabled placeholder - a live
-              // download link here would fetch the 402 gate response as a file
-              <Button disabled className="bg-sky-400/50 text-[#090d16] font-bold shadow-lg shadow-sky-500/20" aria-busy="true">
+              <Button disabled size="sm" className="bg-sky-400/50 text-[#090d16] font-bold shadow-lg shadow-sky-500/20" aria-busy="true">
                 <Download className="h-4 w-4 mr-1.5" />
                 {t(lang, "pdfChecking")}
               </Button>
             )}
 
-            <Button variant="outline" onClick={onReset} className="border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white">
-              <RotateCcw className="h-4 w-4 mr-1.5" />
+            <Button size="sm" variant="outline" onClick={onReset} className="border-slate-700/90 bg-slate-900/90 text-slate-300 hover:bg-slate-800 hover:text-white">
+              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
               {t(lang, "rescan")}
             </Button>
 
-            {/* always available - sits outside the pass-gated PDF block above */}
-            <Button variant="outline" onClick={shareResult} className="border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white">
-              <ShareIcon className="h-4 w-4 mr-1.5" />
-              {lang === "ru" ? "Поделиться результатом" : "Share result"}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setShareOpen((v) => !v)}
+              aria-expanded={shareOpen}
+              className={`border-slate-700/90 bg-slate-900/90 text-slate-300 hover:bg-slate-800 hover:text-white ${
+                shareOpen ? "border-sky-500/50 text-sky-300" : ""
+              }`}
+            >
+              <ShareIcon className="h-3.5 w-3.5 mr-1.5" />
+              {lang === "ru" ? "Поделиться" : "Share"}
             </Button>
-            {linkCopied && (
-              <span role="status" aria-live="polite" className="text-xs font-bold text-emerald-300">
-                {lang === "ru" ? "Ссылка скопирована" : "Link copied"}
-              </span>
-            )}
           </div>
-        </div>
-      </div>
 
-      {/* Share your result: public verified profile, plain links + clipboard
-          only (strict CSP - no external share scripts) */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-[#0a0f1d]/60 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-slate-200">{t(lang, "shareBlockTitle")}</p>
-          <p className="mt-0.5 truncate font-mono text-xs text-slate-500">{verifiedUrl}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className="h-8 border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 text-xs font-bold"
-          >
-            <a
-              href={`https://t.me/share/url?url=${encodeURIComponent(verifiedUrl)}&text=${encodeURIComponent(shareResultText)}`}
-              target="_blank"
-              rel="noopener"
-            >
-              <Send className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-sky-400" /> Telegram
-            </a>
-          </Button>
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className="h-8 border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white text-xs font-bold"
-          >
-            <a
-              href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareResultText)}&url=${encodeURIComponent(verifiedUrl)}`}
-              target="_blank"
-              rel="noopener"
-            >
-              <X className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> X
-            </a>
-          </Button>
           <Button
             size="sm"
             variant="outline"
-            onClick={copyResultShare}
-            className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 hover:text-white font-semibold"
+            onClick={() => setReviewOpen(true)}
+            className="border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 hover:text-amber-200 font-semibold"
           >
-            {resultCopied ? <Check className="h-3.5 w-3.5 text-emerald-400 mr-1" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
-            {resultCopied ? t(lang, "copied") : t(lang, "copyBtn")}
+            <span aria-hidden className="mr-1.5 text-amber-400">★</span>
+            {reviewSubmitted
+              ? (lang === "ru" ? "Отзыв отправлен" : "Review sent")
+              : (lang === "ru" ? "Оставить отзыв" : "Leave a review")}
           </Button>
         </div>
+
+        {/* Expandable Inline Share Strip (replaces the old duplicate Share card) */}
+        {shareOpen && (
+          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-slate-800 bg-[#060911]/90 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-200">{t(lang, "shareBlockTitle")}</p>
+              <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500">{verifiedUrl}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-8 border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 text-xs font-bold"
+              >
+                <a
+                  href={`https://t.me/share/url?url=${encodeURIComponent(verifiedUrl)}&text=${encodeURIComponent(shareResultText)}`}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <Send className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-sky-400" /> Telegram
+                </a>
+              </Button>
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-8 border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white text-xs font-bold"
+              >
+                <a
+                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareResultText)}&url=${encodeURIComponent(verifiedUrl)}`}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <X className="mr-1 inline h-3.5 w-3.5 align-[-2px]" /> X
+                </a>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={copyResultShare}
+                className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-300 hover:bg-slate-800 hover:text-white font-semibold"
+              >
+                {resultCopied ? <Check className="h-3.5 w-3.5 text-emerald-400 mr-1" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
+                {resultCopied ? t(lang, "copied") : t(lang, "copyBtn")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={shareResult}
+                className="h-8 text-xs text-slate-400 hover:text-slate-200"
+              >
+                {linkCopied ? (lang === "ru" ? "Скопировано!" : "Copied!") : (lang === "ru" ? "Системный шеринг" : "Native share")}
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Before / After Re-scan Diff Banner */}
       {prevScan && scan.score > prevScan.score && (
         <div className="flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-emerald-300 shadow-lg shadow-emerald-500/5">
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-8 w-8 shrink-0 text-emerald-400" />
+            <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-400" />
             <div>
               <p className="text-sm font-bold text-emerald-200">
                 {lang === "ru" ? "Зафиксирован прогресс безопасности!" : "Security progress confirmed!"}
@@ -697,84 +787,83 @@ export function ReportView({
         </div>
       )}
 
-      {/* 2. Main Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab("checks")}
-          className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition-all ${
-            activeTab === "checks"
-              ? "bg-sky-500 text-[#090d16] shadow-lg shadow-sky-500/20"
-              : "bg-slate-900/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-          }`}
-        >
-          <FileCheck2 className="h-4 w-4" />
-          <span>{lang === "ru" ? "Проверки и проблемы" : "Findings & Checks"}</span>
-          {fails + warns > 0 ? (
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
-              activeTab === "checks" ? "bg-[#090d16] text-sky-400" : "bg-red-500/20 text-red-400 border border-red-500/40"
+      {/* 2. Sticky Segmented Navigation Bar */}
+      <nav
+        aria-label={lang === "ru" ? "Разделы отчёта" : "Report sections"}
+        className="sticky top-16 z-30 -mx-1 rounded-2xl border border-slate-800/90 bg-[#080d18]/90 p-1.5 backdrop-blur-xl shadow-lg shadow-black/40"
+      >
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab("checks")}
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+              activeTab === "checks"
+                ? "bg-sky-400 text-[#090d16] shadow-md shadow-sky-500/20"
+                : "text-slate-400 hover:bg-slate-800/80 hover:text-slate-100"
+            }`}
+          >
+            <FileCheck2 className="h-4 w-4 shrink-0" />
+            <span className="truncate">{lang === "ru" ? "Проверки" : "Checks"}</span>
+            {fails + warns > 0 ? (
+              <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-extrabold leading-none ${
+                activeTab === "checks" ? "bg-[#090d16]/20 text-[#090d16]" : "bg-red-500/20 text-red-400"
+              }`}>
+                {fails + warns}
+              </span>
+            ) : (
+              <span className={`rounded-full p-0.5 ${
+                activeTab === "checks" ? "bg-[#090d16]/20 text-[#090d16]" : "bg-emerald-500/20 text-emerald-400"
+              }`}>
+                <Check className="h-3 w-3" />
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("ai-fix")}
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+              activeTab === "ai-fix"
+                ? "bg-sky-400 text-[#090d16] shadow-md shadow-sky-500/20"
+                : "text-slate-400 hover:bg-slate-800/80 hover:text-slate-100"
+            }`}
+          >
+            <Sparkles className="h-4 w-4 shrink-0" />
+            <span className="truncate">{lang === "ru" ? "Исправить с AI" : "Fix with AI"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("badge")}
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+              activeTab === "badge"
+                ? "bg-sky-400 text-[#090d16] shadow-md shadow-sky-500/20"
+                : "text-slate-400 hover:bg-slate-800/80 hover:text-slate-100"
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4 shrink-0" />
+            <span className="truncate">{lang === "ru" ? "Бейдж" : "Badge"}</span>
+            <span className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-extrabold leading-none ${
+              activeTab === "badge" ? "bg-[#090d16]/20 text-[#090d16]" : "bg-emerald-500/15 text-emerald-400"
             }`}>
-              {fails + warns}
+              {scan.grade}
             </span>
-          ) : (
-            <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-extrabold ${
-              activeTab === "checks" ? "bg-[#090d16] text-emerald-400" : "bg-emerald-500/20 text-emerald-400"
-            }`}>
-              <Check className="h-3 w-3" />
-            </span>
-          )}
-        </button>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("ai-fix")}
-          className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition-all ${
-            activeTab === "ai-fix"
-              ? "bg-sky-500 text-[#090d16] shadow-lg shadow-sky-500/20"
-              : "bg-slate-900/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-          }`}
-        >
-          <Sparkles className="h-4 w-4" />
-          <span>{lang === "ru" ? "Исправить с AI" : "Fix with AI"}</span>
-          <span className={`text-[11px] font-extrabold uppercase px-1.5 py-0.2 rounded ${
-            activeTab === "ai-fix" ? "bg-[#090d16]/30 text-[#090d16]" : "bg-sky-500/15 text-sky-400"
-          }`}>
-            Cursor / Claude
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("badge")}
-          className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition-all ${
-            activeTab === "badge"
-              ? "bg-sky-500 text-[#090d16] shadow-lg shadow-sky-500/20"
-              : "bg-slate-900/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-          }`}
-        >
-          <ShieldCheck className="h-4 w-4" />
-          <span>{lang === "ru" ? "Бейдж на сайт" : "Trust Badge"}</span>
-          <span className={`text-[11px] font-mono font-bold ${
-            activeTab === "badge" ? "text-[#090d16]" : "text-emerald-400"
-          }`}>
-            {scan.grade}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("dev-tools")}
-          className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition-all ${
-            activeTab === "dev-tools"
-              ? "bg-sky-500 text-[#090d16] shadow-lg shadow-sky-500/20"
-              : "bg-slate-900/80 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-          }`}
-        >
-          <CodeXml className="h-4 w-4" />
-          <span>{lang === "ru" ? "Инструменты разработчика" : "Dev Tools"}</span>
-          <span className="text-[11px] text-slate-500">CI/CD, конфиги</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab("dev-tools")}
+            className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+              activeTab === "dev-tools"
+                ? "bg-sky-400 text-[#090d16] shadow-md shadow-sky-500/20"
+                : "text-slate-400 hover:bg-slate-800/80 hover:text-slate-100"
+            }`}
+          >
+            <CodeXml className="h-4 w-4 shrink-0" />
+            <span className="truncate">{lang === "ru" ? "Dev Tools" : "Dev Tools"}</span>
+          </button>
+        </div>
+      </nav>
 
       {/* 3. TAB CONTENT: CHECKS & FINDINGS */}
       {activeTab === "checks" && (
@@ -1318,24 +1407,46 @@ export function ReportView({
         </div>
       )}
 
-      {/* Footer navigation links */}
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 pt-2">
-        <div className="flex items-center gap-4">
-          <a href="/fixes" className="inline-flex items-center gap-1 font-semibold text-sky-400 hover:text-sky-300">
+      {/* Footer navigation bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800/80 bg-[#0a0f1d]/70 px-4 py-3 text-xs text-slate-400">
+        <div className="flex flex-wrap items-center gap-4">
+          <a href="/fixes" className="inline-flex items-center gap-1.5 font-semibold text-sky-400 hover:text-sky-300 transition">
             <FileCheck2 className="h-3.5 w-3.5" />
             {t(lang, "repFixesCta")} →
           </a>
-          <a href={`/versus?a=${encodeURIComponent(scan.host)}`} className="inline-flex items-center gap-1 font-semibold text-slate-400 hover:text-slate-200">
+          <a href={`/versus?a=${encodeURIComponent(scan.host)}`} className="inline-flex items-center gap-1.5 font-semibold text-slate-300 hover:text-white transition">
             <Scale className="h-3.5 w-3.5" />
             {t(lang, "repVersusCta")} →
           </a>
+          <button
+            type="button"
+            onClick={() => setReviewOpen(true)}
+            className="inline-flex items-center gap-1 font-semibold text-amber-400 hover:text-amber-300 transition"
+          >
+            <span aria-hidden>★</span>
+            {lang === "ru" ? "Оставить отзыв" : "Leave a review"}
+          </button>
         </div>
         <div>
-          <a href="/legal" className="underline decoration-slate-700 hover:text-slate-300">
+          <a href="/legal" className="underline decoration-slate-700 hover:text-slate-200 transition">
             {lang === "ru" ? "Правила и дисклеймер" : "Terms & Disclaimer"}
           </a>
         </div>
       </div>
+
+      {/* Review Prompt Modal */}
+      <ReviewPromptModal
+        open={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        onSubmitted={() => {
+          setReviewSubmitted(true);
+          try {
+            sessionStorage.setItem("appseal_rev_submitted", "1");
+          } catch {}
+        }}
+        host={scan.host}
+        lang={lang}
+      />
     </div>
   );
 }
